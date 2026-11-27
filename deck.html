@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>ロルカナ デッキ管理</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1020;color:#f5f7ff;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Meiryo,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{position:sticky;top:0;z-index:5;background:rgba(13,19,39,.97);backdrop-filter:blur(10px);padding:12px;border-bottom:1px solid #343d5b}
+h1{font-size:20px;margin:0 0 9px}
+nav,.row{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:7px 0}
+a,button,input,textarea,select{font:inherit}
+a,.btn,button{border:1px solid #4d5878;border-radius:8px;background:#171f36;color:#f5f7ff;padding:9px 12px;text-decoration:none;cursor:pointer}
+.primary{background:linear-gradient(135deg,#176fc1,#5735a5);border-color:#628ee2;font-weight:800}
+input,textarea{width:100%;border:1px solid #4d5878;border-radius:8px;background:#171f36;color:#f5f7ff;padding:11px;font-size:16px}
+textarea{min-height:170px;resize:vertical;line-height:1.45}
+label{display:block;font-size:13px;color:#cbd5ee;margin:10px 0 5px}
+main{max-width:1050px;margin:0 auto;padding:12px}
+.panel{background:#151e34;border:1px solid #34415f;border-radius:12px;padding:12px;margin:0 0 12px}
+.panel h2{font-size:16px;margin:0 0 9px}
+.muted{color:#aebbd8;font-size:12px;line-height:1.5}
+#status{font-size:12px;color:#cbd5ee;min-height:18px;margin-top:7px}
+#status.error{color:#fecaca}#status.ok{color:#bbf7d0}
+#authFields{display:grid;grid-template-columns:1fr 1fr auto;gap:7px}
+#authFields input{min-width:0}
+#deckList{display:grid;gap:7px}
+.saved-deck{display:flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid #3a4766;border-radius:8px;padding:9px;background:#10182b}
+.saved-deck .meta{min-width:0}.saved-deck strong{display:block;overflow-wrap:anywhere}
+.saved-deck small{color:#aebbd8}
+.saved-deck .actions{display:flex;gap:5px;flex-shrink:0}
+.saved-deck button{padding:7px 9px;font-size:12px}
+.summary{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.stat{background:#10182b;border:1px solid #3a4766;border-radius:8px;padding:8px 12px;font-size:13px}
+.stat b{font-size:19px;margin-right:4px}
+#results{display:grid;gap:6px}
+.deck-card{display:grid;grid-template-columns:minmax(0,1fr) 64px 76px;gap:8px;align-items:center;background:#f8fafc;color:#182033;border-radius:8px;padding:8px 10px}
+.deck-card .cardname{min-width:0;font-size:13px;font-weight:700;overflow-wrap:anywhere}
+.deck-card small{display:block;color:#586174;font-weight:400;margin-top:2px}
+.deck-card .qty{text-align:center;font-weight:800}
+.deck-card .owned{text-align:center;font-size:12px;font-weight:800}
+.deck-card.missing{outline:2px solid #dc4545}
+.deck-card .short{color:#c21f32}
+.deck-card .enough{color:#167a3b}
+#unmatched{color:#ffd5a6;white-space:pre-wrap;font-size:12px;line-height:1.5}
+#deckName{max-width:100%}
+@media(max-width:650px){
+ #authFields{grid-template-columns:1fr}
+ .saved-deck{align-items:flex-start;flex-direction:column}
+ .saved-deck .actions{width:100%}.saved-deck button{flex:1}
+ .deck-card{grid-template-columns:minmax(0,1fr) 48px 68px;padding:7px}
+}
+</style>
+</head>
+<body>
+<header>
+ <h1>ロルカナ デッキ管理</h1>
+ <nav>
+  <a href="./index.html">← 未取得カード</a>
+  <a href="./collection.html">コレクション表</a>
+ </nav>
+ <div id="authStatus" class="muted">ログイン状態を確認しています...</div>
+ <div id="status"></div>
+</header>
+<main>
+ <section class="panel" id="loginPanel">
+  <h2>Supabaseログイン</h2>
+  <div id="authFields">
+   <input id="email" type="email" placeholder="登録メールアドレス" autocomplete="username">
+   <input id="password" type="password" placeholder="パスワード" autocomplete="current-password">
+   <button id="login" class="primary">ログイン</button>
+  </div>
+  <div class="row"><button id="logout" style="display:none">ログアウト</button></div>
+  <p class="muted">コレクション表と同じアカウントを使用します。すでにログイン済みなら、そのままデッキ管理を利用できます。</p>
+ </section>
+
+ <section class="panel">
+  <h2>デッキを取り込む</h2>
+  <label for="deckName">デッキ名</label>
+  <input id="deckName" maxlength="80" placeholder="例：アンバー・エメラルド ドック">
+  <label for="deckText">デッキリスト</label>
+  <textarea id="deckText" spellcheck="false" placeholder="例：
+4x ミッキーマウス - 探偵
+4x スティッチ - お気楽サーファー
+またはカード番号を含むリストを貼り付け"></textarea>
+  <div class="row">
+   <button id="parseButton" class="primary">カード照合</button>
+   <button id="clearButton">クリア</button>
+   <button id="saveButton" class="primary" disabled>Supabaseに保存</button>
+  </div>
+  <p class="muted">duels.inkなどのデッキリストをコピーして貼り付けてください。カード番号（例：JA14-001）またはカード名でカードマスターと照合します。カード名が一致しない行は「未照合」に表示されます。</p>
+ </section>
+
+ <section class="panel">
+  <h2>デッキ照合結果</h2>
+  <div class="summary">
+   <div class="stat"><b id="totalCards">0</b>デッキ枚数</div>
+   <div class="stat"><b id="ownedCards">0</b>所持枚数</div>
+   <div class="stat"><b id="missingCards">0</b>不足枚数</div>
+  </div>
+  <div id="results" class="muted">デッキリストを貼り付けて「カード照合」を押してください。</div>
+  <div id="unmatched"></div>
+ </section>
+
+ <section class="panel">
+  <h2>保存済みデッキ</h2>
+  <div class="row"><button id="reloadDecks">一覧を更新</button></div>
+  <div id="deckList" class="muted">ログインすると保存済みデッキが表示されます。</div>
+ </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+"use strict";
+const SUPABASE_URL="https://znmsbvbtcbtgzgtljxzc.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_yb9oh1nKNgb6uFeN_pPf2Q_kQksgoK6";
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
+ auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"implicit"}
+});
+const $=id=>document.getElementById(id);
+const norm=v=>String(v??"").normalize("NFKC").toLowerCase().replace(/[\s\-_・]/g,"");
+let user=null, masterCards=[], owned=new Map(), parsedCards=[], unmatchedLines=[], currentDeckId=null;
+
+function setStatus(message,kind=""){
+ $("status").textContent=message;
+ $("status").className=kind;
+}
+function authUI(){
+ $("authStatus").textContent=user?`ログイン中：${user.email||""}（コレクション表と共通）`:"未ログイン";
+ $("loginPanel").style.display="";
+ $("authFields").style.display=user?"none":"";
+ $("logout").style.display=user?"":"none";
+}
+async function loadMaster(){
+ const res=await fetch("./cardMaster.json?ts="+Date.now(),{cache:"no-store"});
+ if(!res.ok) throw new Error("cardMaster.jsonを読み込めません。GitHub Pagesに配置されているか確認してください。");
+ const data=await res.json();
+ const rows=Array.isArray(data)?data:(Array.isArray(data.cards)?data.cards:[]);
+ if(!rows.length) throw new Error("cardMaster.jsonにカード情報がありません。");
+ masterCards=rows.filter(c=>c&&c.code).map(c=>({
+  code:String(c.code).trim(),
+  name:String(c.name||"").trim(),
+  version:String(c.version||"").trim(),
+  rarity:String(c.rarity||"").trim()
+ }));
+}
+async function loadOwned(){
+ if(!user) return;
+ const rows=[];
+ const pageSize=500;
+ for(let from=0;;from+=pageSize){
+  const {data,error}=await sb.from("lorcana_collection")
+   .select("card_code,normal_count,foil_count").eq("user_id",user.id)
+   .order("card_code",{ascending:true}).range(from,from+pageSize-1);
+  if(error) throw error;
+  rows.push(...(data||[]));
+  if(!data||data.length<pageSize) break;
+ }
+ owned=new Map(rows.map(r=>[norm(r.card_code),{
+  total:Number(r.normal_count||0)+Number(r.foil_count||0),
+  normal:Number(r.normal_count||0),foil:Number(r.foil_count||0)
+ }]));
+}
+function matchCard(text){
+ const t=String(text||"").trim();
+ const codeMatch=t.match(/\b(JA\d{1,2}[-_]\d{1,3})\b/i);
+ if(codeMatch){
+  const key=norm(codeMatch[1]);
+  const byCode=masterCards.find(c=>norm(c.code)===key);
+  if(byCode) return byCode;
+ }
+ const target=norm(t);
+ if(!target) return null;
+ let exact=masterCards.filter(c=>{
+  const names=[c.name,c.name+" "+c.version,c.name+" - "+c.version].map(norm);
+  return names.includes(target);
+ });
+ if(exact.length===1) return exact[0];
+ // Export text may append set/collector metadata after the card name.
+ const partial=masterCards.filter(c=>{
+  const n=norm(c.name);
+  return n.length>=3 && (target.startsWith(n)||target.includes(n));
+ });
+ if(partial.length===1) return partial[0];
+ return null;
+}
+function parseDeck(){
+ const raw=$("deckText").value;
+ const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!/^(#|\/\/)/.test(x));
+ const merged=new Map(), bad=[];
+ for(const line of lines){
+  let qty=1, name=line;
+  let m=line.match(/^\s*(\d+)\s*[x×*]?\s+(.+?)\s*$/i);
+  if(m){qty=Math.max(1,Math.min(99,Number(m[1])));name=m[2];}
+  else {
+   m=line.match(/^\s*(.+?)\s+[x×]\s*(\d+)\s*$/i);
+   if(m){name=m[1];qty=Math.max(1,Math.min(99,Number(m[2])));}
+  }
+  name=name.replace(/\s+\(\d+\/\d+\)\s*$/,"").trim();
+  const card=matchCard(name);
+  if(!card){bad.push(line);continue;}
+  const key=norm(card.code);
+  if(!merged.has(key)) merged.set(key,{...card,qty:0});
+  merged.get(key).qty+=qty;
+ }
+ parsedCards=[...merged.values()];
+ unmatchedLines=bad;
+ renderResults();
+ $("saveButton").disabled=parsedCards.length===0||!user;
+ currentDeckId=null;
+ setStatus(`照合完了：${parsedCards.length}種類、未照合${bad.length}行`);
+}
+function renderResults(){
+ const host=$("results");host.innerHTML="";
+ const total=parsedCards.reduce((s,c)=>s+c.qty,0);
+ let ownedTotal=0,missingTotal=0;
+ for(const c of parsedCards){
+  const have=owned.get(norm(c.code))?.total||0;
+  const used=Math.min(have,c.qty),missing=Math.max(0,c.qty-have);
+  ownedTotal+=used;missingTotal+=missing;
+  const row=document.createElement("div");
+  row.className="deck-card"+(missing?" missing":"");
+  const name=document.createElement("div");name.className="cardname";
+  name.textContent=c.name+(c.version?" / "+c.version:"");
+  const sub=document.createElement("small");sub.textContent=c.code+"　"+c.rarity;name.appendChild(sub);
+  const qty=document.createElement("div");qty.className="qty";qty.textContent="必要 "+c.qty;
+  const haveEl=document.createElement("div");haveEl.className="owned "+(missing?"short":"enough");
+  haveEl.textContent=missing?`所持 ${have} / 不足 ${missing}`:`所持 ${have} / OK`;
+  row.append(name,qty,haveEl);host.appendChild(row);
+ }
+ $("totalCards").textContent=total;
+ $("ownedCards").textContent=ownedTotal;
+ $("missingCards").textContent=missingTotal;
+ if(!parsedCards.length) host.textContent="カードが照合されていません。";
+ $("unmatched").textContent=unmatchedLines.length
+  ?"未照合（カードマスターと一致しない行）\n"+unmatchedLines.map(x=>"・"+x).join("\n")
+  :"";
+}
+async function saveDeck(){
+ if(!user){setStatus("保存するにはログインしてください。","error");return;}
+ if(!parsedCards.length){setStatus("先にカード照合をしてください。","error");return;}
+ const payload={
+  id:currentDeckId||crypto.randomUUID(),
+  user_id:user.id,
+  name:$("deckName").value.trim()||"名称未設定デッキ",
+  cards:parsedCards.map(c=>({code:c.code,name:c.name,version:c.version,rarity:c.rarity,qty:c.qty})),
+  raw_text:$("deckText").value,
+  updated_at:new Date().toISOString()
+ };
+ $("saveButton").disabled=true;
+ try{
+  const {error}=await sb.from("lorcana_decks").upsert(payload,{onConflict:"id"});
+  if(error) throw error;
+  currentDeckId=payload.id;
+  setStatus("デッキをSupabaseに保存しました。PC・iPadで共有できます。","ok");
+  await loadDeckList();
+ }catch(e){setStatus("保存失敗："+e.message,"error");}
+ finally{$("saveButton").disabled=false;}
+}
+async function loadDeckList(){
+ if(!user){$("deckList").textContent="ログインすると保存済みデッキが表示されます。";return;}
+ const {data,error}=await sb.from("lorcana_decks")
+  .select("id,name,cards,raw_text,updated_at")
+  .eq("user_id",user.id).order("updated_at",{ascending:false});
+ if(error){$("deckList").textContent="読み込み失敗："+error.message;return;}
+ const host=$("deckList");host.innerHTML="";
+ if(!data?.length){host.textContent="保存済みデッキはありません。";return;}
+ for(const deck of data){
+  const row=document.createElement("div");row.className="saved-deck";
+  const meta=document.createElement("div");meta.className="meta";
+  const title=document.createElement("strong");title.textContent=deck.name;
+  const small=document.createElement("small");small.textContent=`${(deck.cards||[]).reduce((s,c)=>s+Number(c.qty||0),0)}枚　更新：${new Date(deck.updated_at).toLocaleString("ja-JP")}`;
+  meta.append(title,small);
+  const actions=document.createElement("div");actions.className="actions";
+  const open=document.createElement("button");open.textContent="読み込む";
+  open.addEventListener("click",()=>{
+   currentDeckId=deck.id;$("deckName").value=deck.name;$("deckText").value=deck.raw_text||"";
+   parseDeck();window.scrollTo({top:0,behavior:"smooth"});
+  });
+  const del=document.createElement("button");del.textContent="削除";
+  del.addEventListener("click",async()=>{
+   if(!confirm("「"+deck.name+"」を削除しますか？"))return;
+   const {error}=await sb.from("lorcana_decks").delete().eq("id",deck.id).eq("user_id",user.id);
+   if(error){setStatus("削除失敗："+error.message,"error");return;}
+   if(currentDeckId===deck.id)currentDeckId=null;
+   await loadDeckList();setStatus("デッキを削除しました。","ok");
+  });
+  actions.append(open,del);row.append(meta,actions);host.appendChild(row);
+ }
+}
+$("login").addEventListener("click",async()=>{
+ const email=$("email").value.trim(),password=$("password").value;
+ if(!email||!password){setStatus("メールアドレスとパスワードを入力してください。","error");return;}
+ const {data,error}=await sb.auth.signInWithPassword({email,password});
+ if(error){setStatus("ログイン失敗："+error.message,"error");return;}
+ user=data.user;authUI();
+ try{await loadOwned();await loadDeckList();if(parsedCards.length)renderResults();setStatus("ログインしました。","ok");}
+ catch(e){setStatus("データ読込失敗："+e.message,"error");}
+});
+$("logout").addEventListener("click",async()=>{
+ await sb.auth.signOut();user=null;owned.clear();authUI();await loadDeckList();
+ $("saveButton").disabled=true;setStatus("ログアウトしました。");
+});
+$("parseButton").addEventListener("click",parseDeck);
+$("saveButton").addEventListener("click",saveDeck);
+$("clearButton").addEventListener("click",()=>{
+ $("deckName").value="";$("deckText").value="";parsedCards=[];unmatchedLines=[];currentDeckId=null;
+ renderResults();$("saveButton").disabled=true;setStatus("入力をクリアしました。");
+});
+$("reloadDecks").addEventListener("click",loadDeckList);
+(async()=>{
+ try{
+  await loadMaster();
+  const {data,error}=await sb.auth.getSession();if(error)throw error;
+  user=data.session?.user||null;authUI();
+  if(user){await loadOwned();await loadDeckList();}
+  else await loadDeckList();
+  setStatus(`カードマスター読込完了：${masterCards.length.toLocaleString()}枚`);
+ }catch(e){setStatus("初期化失敗："+e.message,"error");}
+})();
+</script>
+</body>
+</html>
