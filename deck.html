@@ -76,6 +76,16 @@ main{max-width:1050px;margin:0 auto;padding:12px}
  </section>
 
  <section class="panel">
+  <h2>duels.inkのデッキを一括登録</h2>
+  <p class="muted">Chrome拡張機能で取得した <b>lorcana-decks.json</b> を選択すると、保存されているデッキをまとめてSupabaseへ登録します。同じデッキ名が既にある場合は、そのデッキを更新します。コレクション枚数データは変更しません。</p>
+  <div class="row">
+   <input id="duelsJsonFile" type="file" accept=".json,application/json" style="max-width:100%">
+   <button id="importDuelsButton" class="primary">JSONから一括登録</button>
+  </div>
+  <div id="duelsImportStatus" class="muted"></div>
+ </section>
+
+ <section class="panel">
   <h2>デッキを取り込む</h2>
   <label for="deckName">デッキ名</label>
   <input id="deckName" maxlength="80" placeholder="例：アンバー・エメラルド ドック">
@@ -250,6 +260,58 @@ function renderResults(){
   ?"未照合（カードマスターと一致しない行）\n"+unmatchedLines.map(x=>"・"+x).join("\n")
   :"";
 }
+function normalizeDeckCode(value){
+ return String(value||'').toLowerCase().replace(/^ja/,'').replace(/[^0-9-]/g,'');
+}
+async function importDuelsDecks(){
+ const file=$('duelsJsonFile').files?.[0];
+ const info=$('duelsImportStatus');
+ if(!user){info.textContent='先にSupabaseへログインしてください。';return;}
+ if(!file){info.textContent='lorcana-decks.jsonを選択してください。';return;}
+ const button=$('importDuelsButton');button.disabled=true;info.textContent='JSONを読み込んでいます…';
+ try{
+  const imported=JSON.parse(await file.text());
+  if(!Array.isArray(imported)||!imported.length) throw new Error('JSON内にデッキ一覧がありません。');
+  const codeMap=new Map();
+  for(const card of masterCards){
+   const key=normalizeDeckCode(card.code);
+   if(key&&!codeMap.has(key)) codeMap.set(key,card);
+  }
+  const {data:existing,error:existingError}=await sb.from('lorcana_decks').select('id,name').eq('user_id',user.id);
+  if(existingError) throw existingError;
+  const existingByName=new Map((existing||[]).map(d=>[norm(d.name),d.id]));
+  const payload=[];const unmatched=[];let importedTotal=0;
+  for(const deck of imported){
+   if(!deck||!deck.deckName||!deck.cards||typeof deck.cards!=='object') continue;
+   const cards=[];const missing=[];
+   for(const [externalCode,qtyValue] of Object.entries(deck.cards)){
+    const card=codeMap.get(normalizeDeckCode(externalCode));
+    const qty=Math.max(0,Math.floor(Number(qtyValue)||0));
+    if(!qty) continue;
+    if(!card){missing.push(externalCode);continue;}
+    cards.push({code:card.code,name:card.name,version:card.version,rarity:card.rarity,qty});
+   }
+   if(missing.length) unmatched.push(`${deck.deckName}: ${missing.join(', ')}`);
+   if(!cards.length) continue;
+   importedTotal++;
+   const name=String(deck.deckName).trim().slice(0,80)||'名称未設定デッキ';
+   const rawText=cards.map(c=>`${c.qty}x ${c.name}${c.version?' - '+c.version:''} (${c.code})`).join('\n');
+   payload.push({
+    id:existingByName.get(norm(name))||crypto.randomUUID(),
+    user_id:user.id,name,cards,raw_text:rawText,updated_at:new Date().toISOString()
+   });
+  }
+  if(!payload.length) throw new Error('カードマスターと照合できたデッキがありません。カード番号の形式を確認してください。');
+  const {error}=await sb.from('lorcana_decks').upsert(payload,{onConflict:'id'});
+  if(error) throw error;
+  await loadDeckList();
+  info.textContent=`登録完了：${payload.length}デッキ。`+
+   (unmatched.length?`\n未照合カード番号：\n${unmatched.join('\n')}`:' 全カード番号を照合できました。');
+  setStatus(`${payload.length}デッキを一括登録しました。コレクション枚数は変更していません。`,'ok');
+ }catch(e){info.textContent='一括登録失敗：'+(e.message||e);setStatus('一括登録失敗：'+(e.message||e),'error');}
+ finally{button.disabled=false;}
+}
+
 async function saveDeck(){
  if(!user){setStatus("保存するにはログインしてください。","error");return;}
  if(!parsedCards.length){setStatus("先にカード照合をしてください。","error");return;}
@@ -322,6 +384,7 @@ $("clearButton").addEventListener("click",()=>{
  renderResults();$("saveButton").disabled=true;setStatus("入力をクリアしました。");
 });
 $("reloadDecks").addEventListener("click",loadDeckList);
+$("importDuelsButton").addEventListener("click",importDuelsDecks);
 (async()=>{
  try{
   await loadMaster();
