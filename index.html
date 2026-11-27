@@ -67,7 +67,14 @@
     align-items: center;
     justify-content: flex-start;
     width: 100%;
+    gap: 0;
+    column-gap: 0;
     margin: 6px 0 8px;
+  }
+
+  /* 「一覧」と「デッキ管理」のボタン間は隙間なし */
+  #jaListLink + #deckLink {
+    margin-left: 0;
   }
 
   .sub-title-row {
