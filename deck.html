@@ -89,7 +89,7 @@ main{max-width:1050px;margin:0 auto;padding:12px}
    <button id="clearButton">クリア</button>
    <button id="saveButton" class="primary" disabled>Supabaseに保存</button>
   </div>
-  <p class="muted">duels.inkなどのデッキリストをコピーして貼り付けてください。カード番号（例：JA14-001）またはカード名でカードマスターと照合します。カード名が一致しない行は「未照合」に表示されます。</p>
+  <p class="muted">duels.inkなどのデッキリストをコピーして貼り付けてください。カード番号（例：JA14-001、14-1、(7-159)）を優先して照合し、番号がない場合はカード名で照合します。カード名が一致しない行は「未照合」に表示されます。</p>
  </section>
 
  <section class="panel">
@@ -164,20 +164,33 @@ async function loadOwned(){
 }
 function matchCard(text){
  const t=String(text||"").trim();
- const codeMatch=t.match(/\b(JA\d{1,2}[-_]\d{1,3})\b/i);
+
+ // JA14-001 / 14-1 / (7-159) など、セット番号とカード番号で先に照合
+ const codeMatch=t.match(/(?:\bJA)?(\d{1,2})[-_](\d{1,3})\b/i);
  if(codeMatch){
-  const key=norm(codeMatch[1]);
-  const byCode=masterCards.find(c=>norm(c.code)===key);
-  if(byCode) return byCode;
+  const setNo=Number(codeMatch[1]);
+  const cardNo=Number(codeMatch[2]);
+  const byNumber=masterCards.filter(c=>{
+   const m=String(c.code||"").match(/(?:\bJA)?(\d{1,2})[-_](\d{1,3})\b/i);
+   return m && Number(m[1])===setNo && Number(m[2])===cardNo;
+  });
+  if(byNumber.length===1) return byNumber[0];
  }
- const target=norm(t);
+
+ // 番号表記を取り除いてカード名でも照合
+ const nameOnly=t
+  .replace(/\s*[\(（]\s*(?:JA)?\d{1,2}[-_]\d{1,3}\s*[\)）]\s*$/i,"")
+  .replace(/\s+(?:JA)?\d{1,2}[-_]\d{1,3}\s*$/i,"")
+  .trim();
+ const target=norm(nameOnly);
  if(!target) return null;
- let exact=masterCards.filter(c=>{
+
+ const exact=masterCards.filter(c=>{
   const names=[c.name,c.name+" "+c.version,c.name+" - "+c.version].map(norm);
   return names.includes(target);
  });
  if(exact.length===1) return exact[0];
- // Export text may append set/collector metadata after the card name.
+
  const partial=masterCards.filter(c=>{
   const n=norm(c.name);
   return n.length>=3 && (target.startsWith(n)||target.includes(n));
