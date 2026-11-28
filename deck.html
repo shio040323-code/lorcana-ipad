@@ -129,7 +129,7 @@ main{max-width:1050px;margin:0 auto;padding:12px}
  </section>
  <section class="panel">
   <h2>全デッキ共通の不足カード（B）</h2>
-  <p class="muted">すべての保存済みデッキに入っていて、各デッキ単位でも所持数が足りないカードを表示します。</p>
+  <p class="muted">複数のデッキで重複して使われているカードを表示します。デッキは同時に使わずカードを使い回す前提で、必要枚数は各デッキの最大枚数で判定します。</p>
   <div class="summary"><div class="stat"><b id="commonKinds">0</b>共通不足カード種類</div><div class="stat"><b id="commonDeckCount">0</b>対象デッキ数</div></div>
   <div id="commonMissingList" class="common-empty">ログインすると集計されます。</div>
  </section>
@@ -378,15 +378,44 @@ function renderAllDeckShortages(decks){
   for(const x of rows){const row=document.createElement('div');row.className='common-row';const name=document.createElement('strong');name.textContent=x.name+(x.version?' / '+x.version:'');const sub=document.createElement('small');sub.textContent=x.code+'　'+x.rarity;name.appendChild(sub);const req=document.createElement('div');req.className='num';req.textContent='必要 '+x.required;const own=document.createElement('div');own.className='num';own.textContent='所持 '+x.have;const miss=document.createElement('div');miss.className='num short';miss.textContent='不足 '+x.missing;row.append(name,req,own,miss);host.appendChild(row);}
  }
  const common=[];
- if(perDeck.length)for(const[key,item]of aggregate){if(!perDeck.every(d=>d.cards.has(key)))continue;const have=owned.get(key)?.total||0;const deficits=perDeck.map(d=>Math.max(0,(d.cards.get(key)||0)-have));if(deficits.every(n=>n>0))common.push({...item,key,have,minShortage:Math.min(...deficits),maxShortage:Math.max(...deficits)});}
- common.sort((a,b)=>b.minShortage-a.minShortage||a.code.localeCompare(b.code,'ja'));
- $('commonKinds').textContent=common.length;$('commonDeckCount').textContent=perDeck.length;
+ // B: repeated cards across 2+ decks. Decks are played one at a time,
+ // so owned quantity is compared with the maximum quantity required by any single deck,
+ // not the sum across decks.
+ for(const [key,item] of aggregate){
+  const appearances=perDeck.filter(d=>d.cards.has(key));
+  if(appearances.length<2)continue;
+  const maxRequired=Math.max(...appearances.map(d=>d.cards.get(key)||0));
+  const have=owned.get(key)?.total||0;
+  common.push({
+   ...item,key,have,appearances:appearances.length,
+   maxRequired,missing:Math.max(0,maxRequired-have),
+   deckNames:appearances.map(d=>d.name)
+  });
+ }
+ common.sort((a,b)=>b.missing-a.missing||b.appearances-a.appearances||a.code.localeCompare(b.code,'ja'));
+ $('commonKinds').textContent=common.length;
+ $('commonDeckCount').textContent=perDeck.length;
  const commonHost=$('commonMissingList');commonHost.innerHTML='';
  if(!perDeck.length){commonHost.textContent='保存済みデッキがありません。';commonHost.className='common-empty';}
- else if(!common.length){commonHost.textContent='すべてのデッキで共通して不足しているカードはありません。';commonHost.className='common-empty';}
+ else if(!common.length){commonHost.textContent='複数のデッキで重複しているカードはありません。';commonHost.className='common-empty';}
  else{
   commonHost.className='common-list';
-  for(const x of common){const row=document.createElement('div');row.className='common-row';const name=document.createElement('strong');name.textContent=x.name+(x.version?' / '+x.version:'');const sub=document.createElement('small');sub.textContent=x.code+'　'+x.rarity;name.appendChild(sub);const own=document.createElement('div');own.className='num';own.textContent='所持 '+x.have;const min=document.createElement('div');min.className='num short';min.textContent='各デッキ最低不足 '+x.minShortage;const max=document.createElement('div');max.className='num';max.textContent='最大不足 '+x.maxShortage;row.append(name,own,min,max);commonHost.appendChild(row);}
+  for(const x of common){
+   const row=document.createElement('div');row.className='common-row';
+   const name=document.createElement('strong');
+   name.textContent=x.name+(x.version?' / '+x.version:'');
+   const sub=document.createElement('small');
+   sub.textContent=x.code+'　'+x.rarity+'　'+x.appearances+'デッキで使用';
+   name.appendChild(sub);
+   const req=document.createElement('div');req.className='num';
+   req.textContent='最大必要 '+x.maxRequired;
+   const own=document.createElement('div');own.className='num';
+   own.textContent='所持 '+x.have;
+   const status=document.createElement('div');
+   status.className='num '+(x.missing>0?'short':'');
+   status.textContent=x.missing>0?'不足 '+x.missing:'足りています';
+   row.append(name,req,own,status);commonHost.appendChild(row);
+  }
  }
 }
 async function loadDeckList(){
