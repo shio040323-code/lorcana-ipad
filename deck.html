@@ -44,6 +44,12 @@ main{max-width:1050px;margin:0 auto;padding:12px}
 .deck-card .short{color:#c21f32}
 .deck-card .enough{color:#167a3b}
 #unmatched{color:#ffd5a6;white-space:pre-wrap;font-size:12px;line-height:1.5}
+.common-list{display:grid;gap:6px;margin-top:8px}
+.common-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,minmax(64px,auto));gap:8px;align-items:center;background:#f8fafc;color:#182033;border-radius:8px;padding:8px 10px;font-size:13px}
+.common-row strong{overflow-wrap:anywhere}.common-row small{display:block;color:#586174;font-size:11px;font-weight:400}
+.common-row .num{text-align:center;font-weight:800}.common-row .short{color:#c21f32}
+.common-empty{color:#aebbd8;font-size:12px;padding:8px 2px}
+@media(max-width:650px){.common-row{grid-template-columns:minmax(0,1fr) repeat(3,52px);gap:4px;padding:7px;font-size:12px}.common-row .num{font-size:11px}}
 #deckName{max-width:100%}
 @media(max-width:650px){
  #authFields{grid-template-columns:1fr}
@@ -77,12 +83,9 @@ main{max-width:1050px;margin:0 auto;padding:12px}
 
  <section class="panel">
   <h2>duels.inkのデッキを一括登録</h2>
-  <p class="muted">Chrome拡張機能で取得した <b>lorcana-decks.json</b> を選択すると、保存されているデッキをまとめてSupabaseへ登録します。同じデッキ名が既にある場合は、そのデッキを更新します。コレクション枚数データは変更しません。</p>
-  <div class="row">
-   <input id="duelsJsonFile" type="file" accept=".json,application/json" style="max-width:100%">
-   <button id="importDuelsButton" class="primary">JSONから一括登録</button>
-  </div>
-  <div id="duelsImportStatus" class="muted"></div>
+  <p class="muted">Chromeでduels.inkにログインし、「保存デッキ」画面を別タブで開いておけば、このボタン1回で全デッキを取得しSupabaseへ直接保存します。JSONのダウンロード・アップロードやDuels.ink側でのボタン操作は不要です。同じデッキ名は更新し、コレクション枚数データは変更しません。</p>
+  <div class="row"><button id="importDuelsButton" class="primary">Duels.inkから取得して一括登録</button></div>
+  <div id="duelsImportStatus" class="muted">Chromeでduels.inkの保存デッキ画面を別タブで開いてください。</div>
  </section>
 
  <section class="panel">
@@ -117,6 +120,18 @@ main{max-width:1050px;margin:0 auto;padding:12px}
   <h2>保存済みデッキ</h2>
   <div class="row"><button id="reloadDecks">一覧を更新</button></div>
   <div id="deckList" class="muted">ログインすると保存済みデッキが表示されます。</div>
+ </section>
+ <section class="panel">
+  <h2>全デッキの不足カード集計（A）</h2>
+  <p class="muted">保存済みの全デッキで必要な枚数を合算し、コレクション所持数と比較します。複数デッキを同時に組む場合の合計不足リストです。</p>
+  <div class="summary"><div class="stat"><b id="aggregateKinds">0</b>不足カード種類</div><div class="stat"><b id="aggregateMissing">0</b>合計不足枚数</div></div>
+  <div id="aggregateMissingList" class="common-empty">ログインすると集計されます。</div>
+ </section>
+ <section class="panel">
+  <h2>全デッキ共通の不足カード（B）</h2>
+  <p class="muted">すべての保存済みデッキに入っていて、各デッキ単位でも所持数が足りないカードを表示します。</p>
+  <div class="summary"><div class="stat"><b id="commonKinds">0</b>共通不足カード種類</div><div class="stat"><b id="commonDeckCount">0</b>対象デッキ数</div></div>
+  <div id="commonMissingList" class="common-empty">ログインすると集計されます。</div>
  </section>
 </main>
 
@@ -268,51 +283,54 @@ function normalizeDeckCode(value){
  if(m) return `${Number(m[1])}-${String(Number(m[2])).padStart(3,'0')}`;
  return raw.replace(/^ja/,'').replace(/[^0-9-]/g,'');
 }
+function requestDuelsDecksFromExtension(){
+ return new Promise((resolve,reject)=>{
+  const requestId='lorcana-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+  const timer=setTimeout(()=>{window.removeEventListener('message',onMessage);reject(new Error('Chrome拡張機能から応答がありません。拡張機能を更新し、duels.inkの保存デッキ画面を開いてください。'));},30000);
+  function onMessage(event){
+   if(event.source!==window||!event.data||event.data.source!=='lorcana-deck-extension'||event.data.requestId!==requestId)return;
+   clearTimeout(timer);window.removeEventListener('message',onMessage);
+   if(event.data.error) reject(new Error(event.data.error)); else resolve(event.data.decks);
+  }
+  window.addEventListener('message',onMessage);
+  window.postMessage({source:'lorcana-deck-app',type:'REQUEST_DUELS_DECKS',requestId},'*');
+ });
+}
 async function importDuelsDecks(){
- const file=$('duelsJsonFile').files?.[0];
  const info=$('duelsImportStatus');
  if(!user){info.textContent='先にSupabaseへログインしてください。';return;}
- if(!file){info.textContent='lorcana-decks.jsonを選択してください。';return;}
- const button=$('importDuelsButton');button.disabled=true;info.textContent='JSONを読み込んでいます…';
+ const button=$('importDuelsButton');button.disabled=true;info.textContent='Chrome拡張機能に保存済みデッキを要求しています…';
  try{
-  const imported=JSON.parse(await file.text());
-  if(!Array.isArray(imported)||!imported.length) throw new Error('JSON内にデッキ一覧がありません。');
+  const imported=await requestDuelsDecksFromExtension();
+  if(!Array.isArray(imported)||!imported.length) throw new Error('取得したデッキがありません。duels.inkにログインし、保存デッキ画面を開いてください。');
+  info.textContent=`${imported.length}デッキを取得しました。カード番号を照合してSupabaseへ保存しています…`;
   const codeMap=new Map();
-  for(const card of masterCards){
-   const key=normalizeDeckCode(card.code);
-   if(key&&!codeMap.has(key)) codeMap.set(key,card);
-  }
+  for(const card of masterCards){const key=normalizeDeckCode(card.code);if(key&&!codeMap.has(key))codeMap.set(key,card);}
   const {data:existing,error:existingError}=await sb.from('lorcana_decks').select('id,name').eq('user_id',user.id);
   if(existingError) throw existingError;
   const existingByName=new Map((existing||[]).map(d=>[norm(d.name),d.id]));
-  const payload=[];const unmatched=[];let importedTotal=0;
+  const payload=[];const unmatched=[];const skipped=[];let matchedTotal=0;
   for(const deck of imported){
-   if(!deck||!deck.deckName||!deck.cards||typeof deck.cards!=='object') continue;
+   if(!deck||!deck.deckName||!deck.cards||typeof deck.cards!=='object'){skipped.push(deck?.deckName||'名称不明');continue;}
    const cards=[];const missing=[];
    for(const [externalCode,qtyValue] of Object.entries(deck.cards)){
-    const card=codeMap.get(normalizeDeckCode(externalCode));
-    const qty=Math.max(0,Math.floor(Number(qtyValue)||0));
-    if(!qty) continue;
-    if(!card){missing.push(externalCode);continue;}
-    cards.push({code:card.code,name:card.name,version:card.version,rarity:card.rarity,qty});
+    const card=codeMap.get(normalizeDeckCode(externalCode));const qty=Math.max(0,Math.floor(Number(qtyValue)||0));
+    if(!qty)continue;if(!card){missing.push(externalCode);continue;}
+    cards.push({code:card.code,name:card.name,version:card.version,rarity:card.rarity,qty});matchedTotal+=qty;
    }
-   if(missing.length) unmatched.push(`${deck.deckName}: ${missing.join(', ')}`);
-   if(!cards.length) continue;
-   importedTotal++;
+   if(missing.length)unmatched.push(`${deck.deckName}: ${missing.join(', ')}`);
+   if(!cards.length){skipped.push(deck.deckName);continue;}
    const name=String(deck.deckName).trim().slice(0,80)||'名称未設定デッキ';
    const rawText=cards.map(c=>`${c.qty}x ${c.name}${c.version?' - '+c.version:''} (${c.code})`).join('\n');
-   payload.push({
-    id:existingByName.get(norm(name))||crypto.randomUUID(),
-    user_id:user.id,name,cards,raw_text:rawText,updated_at:new Date().toISOString()
-   });
+   payload.push({id:existingByName.get(norm(name))||crypto.randomUUID(),user_id:user.id,name,cards,raw_text:rawText,updated_at:new Date().toISOString()});
   }
-  if(!payload.length) throw new Error('カードマスターと照合できたデッキがありません。カード番号の形式を確認してください。');
-  const {error}=await sb.from('lorcana_decks').upsert(payload,{onConflict:'id'});
-  if(error) throw error;
+  if(!payload.length)throw new Error('カードマスターと照合できたデッキがありません。カード番号の形式を確認してください。');
+  const {error}=await sb.from('lorcana_decks').upsert(payload,{onConflict:'id'});if(error)throw error;
   await loadDeckList();
-  info.textContent=`登録完了：${payload.length}デッキ。`+
-   (unmatched.length?`\n未照合カード番号：\n${unmatched.join('\n')}`:' 全カード番号を照合できました。');
-  setStatus(`${payload.length}デッキを一括登録しました。コレクション枚数は変更していません。`,'ok');
+  const notes=[];if(unmatched.length)notes.push(`未照合カード：${unmatched.length}デッキ`);if(skipped.length)notes.push(`保存対象外：${skipped.length}デッキ`);
+  info.textContent=`取得・登録完了：${payload.length}デッキ／カード${matchedTotal}枚を照合`+(notes.length?'\n'+notes.join('、'):'\n全カード番号を照合できました。');
+  if(unmatched.length)info.textContent+='\n'+unmatched.join('\n');
+  setStatus(`${payload.length}デッキをDuels.inkから直接登録しました。コレクション枚数は変更していません。`,'ok');
  }catch(e){info.textContent='一括登録失敗：'+(e.message||e);setStatus('一括登録失敗：'+(e.message||e),'error');}
  finally{button.disabled=false;}
 }
@@ -338,14 +356,47 @@ async function saveDeck(){
  }catch(e){setStatus("保存失敗："+e.message,"error");}
  finally{$("saveButton").disabled=false;}
 }
+function renderAllDeckShortages(decks){
+ const aggregate=new Map(),perDeck=[];
+ for(const deck of(decks||[])){
+  const map=new Map();
+  for(const c of(deck.cards||[])){
+   const key=norm(c.code),qty=Math.max(0,Number(c.qty)||0);if(!key||qty<=0)continue;
+   map.set(key,(map.get(key)||0)+qty);
+   const item=aggregate.get(key)||{code:c.code,name:c.name||'',version:c.version||'',rarity:c.rarity||'',required:0};
+   item.required+=qty;item.code=c.code||item.code;item.name=c.name||item.name;item.version=c.version||item.version;item.rarity=c.rarity||item.rarity;aggregate.set(key,item);
+  }
+  perDeck.push({name:deck.name,cards:map});
+ }
+ const rows=[...aggregate.entries()].map(([key,item])=>{const have=owned.get(key)?.total||0;return {...item,have,missing:Math.max(0,item.required-have),key};}).filter(x=>x.missing>0).sort((a,b)=>b.missing-a.missing||a.code.localeCompare(b.code,'ja'));
+ $('aggregateKinds').textContent=rows.length;$('aggregateMissing').textContent=rows.reduce((s,x)=>s+x.missing,0);
+ const host=$('aggregateMissingList');host.innerHTML='';
+ if(!decks?.length){host.textContent='保存済みデッキがありません。';host.className='common-empty';}
+ else if(!rows.length){host.textContent='全デッキ合計で不足しているカードはありません。';host.className='common-empty';}
+ else{
+  host.className='common-list';
+  for(const x of rows){const row=document.createElement('div');row.className='common-row';const name=document.createElement('strong');name.textContent=x.name+(x.version?' / '+x.version:'');const sub=document.createElement('small');sub.textContent=x.code+'　'+x.rarity;name.appendChild(sub);const req=document.createElement('div');req.className='num';req.textContent='必要 '+x.required;const own=document.createElement('div');own.className='num';own.textContent='所持 '+x.have;const miss=document.createElement('div');miss.className='num short';miss.textContent='不足 '+x.missing;row.append(name,req,own,miss);host.appendChild(row);}
+ }
+ const common=[];
+ if(perDeck.length)for(const[key,item]of aggregate){if(!perDeck.every(d=>d.cards.has(key)))continue;const have=owned.get(key)?.total||0;const deficits=perDeck.map(d=>Math.max(0,(d.cards.get(key)||0)-have));if(deficits.every(n=>n>0))common.push({...item,key,have,minShortage:Math.min(...deficits),maxShortage:Math.max(...deficits)});}
+ common.sort((a,b)=>b.minShortage-a.minShortage||a.code.localeCompare(b.code,'ja'));
+ $('commonKinds').textContent=common.length;$('commonDeckCount').textContent=perDeck.length;
+ const commonHost=$('commonMissingList');commonHost.innerHTML='';
+ if(!perDeck.length){commonHost.textContent='保存済みデッキがありません。';commonHost.className='common-empty';}
+ else if(!common.length){commonHost.textContent='すべてのデッキで共通して不足しているカードはありません。';commonHost.className='common-empty';}
+ else{
+  commonHost.className='common-list';
+  for(const x of common){const row=document.createElement('div');row.className='common-row';const name=document.createElement('strong');name.textContent=x.name+(x.version?' / '+x.version:'');const sub=document.createElement('small');sub.textContent=x.code+'　'+x.rarity;name.appendChild(sub);const own=document.createElement('div');own.className='num';own.textContent='所持 '+x.have;const min=document.createElement('div');min.className='num short';min.textContent='各デッキ最低不足 '+x.minShortage;const max=document.createElement('div');max.className='num';max.textContent='最大不足 '+x.maxShortage;row.append(name,own,min,max);commonHost.appendChild(row);}
+ }
+}
 async function loadDeckList(){
- if(!user){$("deckList").textContent="ログインすると保存済みデッキが表示されます。";return;}
+ if(!user){$("deckList").textContent="ログインすると保存済みデッキが表示されます。";renderAllDeckShortages([]);return;}
  const {data,error}=await sb.from("lorcana_decks")
   .select("id,name,cards,raw_text,updated_at")
   .eq("user_id",user.id).order("updated_at",{ascending:false});
  if(error){$("deckList").textContent="読み込み失敗："+error.message;return;}
  const host=$("deckList");host.innerHTML="";
- if(!data?.length){host.textContent="保存済みデッキはありません。";return;}
+ if(!data?.length){host.textContent="保存済みデッキはありません。";renderAllDeckShortages([]);return;}
  for(const deck of data){
   const row=document.createElement("div");row.className="saved-deck";
   const meta=document.createElement("div");meta.className="meta";
@@ -368,6 +419,7 @@ async function loadDeckList(){
   });
   actions.append(open,del);row.append(meta,actions);host.appendChild(row);
  }
+ renderAllDeckShortages(data);
 }
 $("login").addEventListener("click",async()=>{
  const email=$("email").value.trim(),password=$("password").value;
