@@ -57,6 +57,27 @@ main{max-width:1050px;margin:0 auto;padding:12px}
  .saved-deck .actions{width:100%}.saved-deck button{flex:1}
  .deck-card{grid-template-columns:minmax(0,1fr) 48px 68px;padding:7px}
 }
+
+@media print{
+ @page{size:A4 portrait;margin:12mm}
+ body{background:#fff!important;color:#111!important}
+ header,main>section:not(.shortage-panel),.shortage-panel .print-controls{display:none!important}
+ .shortage-panel{display:none!important;background:#fff!important;color:#111!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important}
+ body[data-print-target="A"] #panelA,
+ body[data-print-target="B"] #panelB,
+ body[data-print-target="AB"] #panelA,
+ body[data-print-target="AB"] #panelB{display:block!important}
+ .shortage-panel h2,.shortage-panel p{color:#111!important}
+ .summary{margin:6px 0!important}
+ .stat{background:#fff!important;color:#111!important;border:1px solid #999!important}
+ .stat b{color:#111!important}
+ .common-list{display:block!important}
+ .common-row{break-inside:avoid;background:#fff!important;color:#111!important;border:1px solid #bbb!important;margin:4px 0!important;padding:6px!important}
+ .common-row small{color:#444!important}
+ .common-row .short{color:#b00020!important}
+ .common-empty{color:#111!important}
+}
+
 </style>
 </head>
 <body>
@@ -121,16 +142,18 @@ main{max-width:1050px;margin:0 auto;padding:12px}
   <div class="row"><button id="reloadDecks">一覧を更新</button></div>
   <div id="deckList" class="muted">ログインすると保存済みデッキが表示されます。</div>
  </section>
- <section class="panel">
+ <section class="panel shortage-panel" id="panelA">
   <h2>全デッキの不足カード集計（A）</h2>
-  <p class="muted">保存済みの全デッキで必要な枚数を合算し、コレクション所持数と比較します。複数デッキを同時に組む場合の合計不足リストです。</p>
+  <p class="muted">カードはデッキ間で使い回す前提です。同じカードは、各デッキで必要な枚数のうち最大枚数で判定します。すべてのカードを対象に、不足分を表示します。</p>
   <div class="summary"><div class="stat"><b id="aggregateKinds">0</b>不足カード種類</div><div class="stat"><b id="aggregateMissing">0</b>合計不足枚数</div></div>
+  <div class="row print-controls"><button type="button" onclick="printShortages('A')">Aを印刷</button><button type="button" onclick="printShortages('AB')">A・Bをまとめて印刷</button></div>
   <div id="aggregateMissingList" class="common-empty">ログインすると集計されます。</div>
  </section>
- <section class="panel">
-  <h2>全デッキ共通の不足カード（B）</h2>
+ <section class="panel shortage-panel" id="panelB">
+  <h2>複数デッキで重複するカード（B）</h2>
   <p class="muted">複数のデッキで重複して使われているカードを表示します。デッキは同時に使わずカードを使い回す前提で、必要枚数は各デッキの最大枚数で判定します。</p>
   <div class="summary"><div class="stat"><b id="commonKinds">0</b>共通不足カード種類</div><div class="stat"><b id="commonDeckCount">0</b>対象デッキ数</div></div>
+  <div class="row print-controls"><button type="button" onclick="printShortages('B')">Bを印刷</button></div>
   <div id="commonMissingList" class="common-empty">ログインすると集計されます。</div>
  </section>
 </main>
@@ -356,6 +379,13 @@ async function saveDeck(){
  }catch(e){setStatus("保存失敗："+e.message,"error");}
  finally{$("saveButton").disabled=false;}
 }
+function cardCodeSort(a,b){
+ const pa=String(a.code||'').toLowerCase().match(/^(?:ja)?(\d+)[-_](\d+)$/);
+ const pb=String(b.code||'').toLowerCase().match(/^(?:ja)?(\d+)[-_](\d+)$/);
+ if(pa&&pb)return Number(pa[1])-Number(pb[1])||Number(pa[2])-Number(pb[2]);
+ if(pa)return -1;if(pb)return 1;
+ return String(a.code||'').localeCompare(String(b.code||''),'ja',{numeric:true});
+}
 function renderAllDeckShortages(decks){
  const aggregate=new Map(),perDeck=[];
  for(const deck of(decks||[])){
@@ -363,36 +393,45 @@ function renderAllDeckShortages(decks){
   for(const c of(deck.cards||[])){
    const key=norm(c.code),qty=Math.max(0,Number(c.qty)||0);if(!key||qty<=0)continue;
    map.set(key,(map.get(key)||0)+qty);
-   const item=aggregate.get(key)||{code:c.code,name:c.name||'',version:c.version||'',rarity:c.rarity||'',required:0};
-   item.required+=qty;item.code=c.code||item.code;item.name=c.name||item.name;item.version=c.version||item.version;item.rarity=c.rarity||item.rarity;aggregate.set(key,item);
+   const item=aggregate.get(key)||{code:c.code,name:c.name||'',version:c.version||'',rarity:c.rarity||''};
+   item.code=c.code||item.code;item.name=c.name||item.name;item.version=c.version||item.version;item.rarity=c.rarity||item.rarity;
+   aggregate.set(key,item);
   }
   perDeck.push({name:deck.name,cards:map});
  }
- const rows=[...aggregate.entries()].map(([key,item])=>{const have=owned.get(key)?.total||0;return {...item,have,missing:Math.max(0,item.required-have),key};}).filter(x=>x.missing>0).sort((a,b)=>b.missing-a.missing||a.code.localeCompare(b.code,'ja'));
- $('aggregateKinds').textContent=rows.length;$('aggregateMissing').textContent=rows.reduce((s,x)=>s+x.missing,0);
+ // A: every card in any deck, with reusable-card logic (maximum requirement in one deck).
+ const rows=[...aggregate.entries()].map(([key,item])=>{
+  const maxRequired=Math.max(0,...perDeck.map(d=>d.cards.get(key)||0));
+  const have=owned.get(key)?.total||0;
+  return {...item,key,have,maxRequired,missing:Math.max(0,maxRequired-have)};
+ }).filter(x=>x.missing>0).sort(cardCodeSort);
+ $('aggregateKinds').textContent=rows.length;
+ $('aggregateMissing').textContent=rows.reduce((s,x)=>s+x.missing,0);
  const host=$('aggregateMissingList');host.innerHTML='';
  if(!decks?.length){host.textContent='保存済みデッキがありません。';host.className='common-empty';}
- else if(!rows.length){host.textContent='全デッキ合計で不足しているカードはありません。';host.className='common-empty';}
+ else if(!rows.length){host.textContent='デッキ間で使い回す前提では、不足しているカードはありません。';host.className='common-empty';}
  else{
   host.className='common-list';
-  for(const x of rows){const row=document.createElement('div');row.className='common-row';const name=document.createElement('strong');name.textContent=x.name+(x.version?' / '+x.version:'');const sub=document.createElement('small');sub.textContent=x.code+'　'+x.rarity;name.appendChild(sub);const req=document.createElement('div');req.className='num';req.textContent='必要 '+x.required;const own=document.createElement('div');own.className='num';own.textContent='所持 '+x.have;const miss=document.createElement('div');miss.className='num short';miss.textContent='不足 '+x.missing;row.append(name,req,own,miss);host.appendChild(row);}
+  for(const x of rows){
+   const row=document.createElement('div');row.className='common-row';
+   const name=document.createElement('strong');name.textContent=x.name+(x.version?' / '+x.version:'');
+   const sub=document.createElement('small');sub.textContent=x.code+'　'+x.rarity;name.appendChild(sub);
+   const req=document.createElement('div');req.className='num';req.textContent='最大必要 '+x.maxRequired;
+   const own=document.createElement('div');own.className='num';own.textContent='所持 '+x.have;
+   const miss=document.createElement('div');miss.className='num short';miss.textContent='不足 '+x.missing;
+   row.append(name,req,own,miss);host.appendChild(row);
+  }
  }
+ // B: only cards used in 2+ decks, same reusable-card logic.
  const common=[];
- // B: repeated cards across 2+ decks. Decks are played one at a time,
- // so owned quantity is compared with the maximum quantity required by any single deck,
- // not the sum across decks.
  for(const [key,item] of aggregate){
   const appearances=perDeck.filter(d=>d.cards.has(key));
   if(appearances.length<2)continue;
   const maxRequired=Math.max(...appearances.map(d=>d.cards.get(key)||0));
   const have=owned.get(key)?.total||0;
-  common.push({
-   ...item,key,have,appearances:appearances.length,
-   maxRequired,missing:Math.max(0,maxRequired-have),
-   deckNames:appearances.map(d=>d.name)
-  });
+  common.push({...item,key,have,appearances:appearances.length,maxRequired,missing:Math.max(0,maxRequired-have)});
  }
- common.sort((a,b)=>b.missing-a.missing||b.appearances-a.appearances||a.code.localeCompare(b.code,'ja'));
+ common.sort(cardCodeSort);
  $('commonKinds').textContent=common.length;
  $('commonDeckCount').textContent=perDeck.length;
  const commonHost=$('commonMissingList');commonHost.innerHTML='';
@@ -402,22 +441,22 @@ function renderAllDeckShortages(decks){
   commonHost.className='common-list';
   for(const x of common){
    const row=document.createElement('div');row.className='common-row';
-   const name=document.createElement('strong');
-   name.textContent=x.name+(x.version?' / '+x.version:'');
-   const sub=document.createElement('small');
-   sub.textContent=x.code+'　'+x.rarity+'　'+x.appearances+'デッキで使用';
-   name.appendChild(sub);
-   const req=document.createElement('div');req.className='num';
-   req.textContent='最大必要 '+x.maxRequired;
-   const own=document.createElement('div');own.className='num';
-   own.textContent='所持 '+x.have;
-   const status=document.createElement('div');
-   status.className='num '+(x.missing>0?'short':'');
+   const name=document.createElement('strong');name.textContent=x.name+(x.version?' / '+x.version:'');
+   const sub=document.createElement('small');sub.textContent=x.code+'　'+x.rarity+'　'+x.appearances+'デッキで使用';name.appendChild(sub);
+   const req=document.createElement('div');req.className='num';req.textContent='最大必要 '+x.maxRequired;
+   const own=document.createElement('div');own.className='num';own.textContent='所持 '+x.have;
+   const status=document.createElement('div');status.className='num '+(x.missing>0?'short':'');
    status.textContent=x.missing>0?'不足 '+x.missing:'足りています';
    row.append(name,req,own,status);commonHost.appendChild(row);
   }
  }
 }
+function printShortages(target){
+ document.body.dataset.printTarget=target;
+ window.print();
+}
+window.addEventListener('afterprint',()=>{delete document.body.dataset.printTarget;});
+
 async function loadDeckList(){
  if(!user){$("deckList").textContent="ログインすると保存済みデッキが表示されます。";renderAllDeckShortages([]);return;}
  const {data,error}=await sb.from("lorcana_decks")
