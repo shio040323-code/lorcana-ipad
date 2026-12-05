@@ -164,8 +164,63 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
   <div class="input-actions"><button id="prevCard" class="nav-button">← 前のカード</button><button id="inputDone" class="primary">入力完了</button><button id="nextCard" class="nav-button">次のカード →</button></div>
  </div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- Supabase JS is loaded with a CDN fallback by the app bootstrap. -->
 <script>
+
+(async function lorcanaAppBootstrap(){
+  "use strict";
+  async function loadSupabaseLibrary(){
+    if (window.supabase && typeof window.supabase.createClient === "function") return;
+    const urls = [
+      "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",
+      "https://unpkg.com/@supabase/supabase-js@2"
+    ];
+    let lastError = null;
+    for (const url of urls) {
+      try {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          const timer = setTimeout(() => {
+            script.remove();
+            reject(new Error("Supabaseライブラリの読み込みがタイムアウトしました"));
+          }, 12000);
+          script.src = url;
+          script.async = true;
+          script.onload = () => { clearTimeout(timer); resolve(); };
+          script.onerror = () => {
+            clearTimeout(timer);
+            script.remove();
+            reject(new Error("Supabaseライブラリを読み込めません：" + url));
+          };
+          document.head.appendChild(script);
+        });
+        if (window.supabase && typeof window.supabase.createClient === "function") return;
+        throw new Error("Supabaseライブラリの初期化に失敗しました");
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError || new Error("Supabaseライブラリを読み込めませんでした");
+  }
+
+  function showRuntimeError(message) {
+    const status = document.getElementById("status");
+    if (status) {
+      status.textContent = "画面エラー：" + message;
+      status.className = "status-error error";
+    }
+    console.error("Lorcana runtime error:", message);
+  }
+  window.addEventListener("error", event => {
+    showRuntimeError(event.message || "予期しないJavaScriptエラー");
+  });
+  window.addEventListener("unhandledrejection", event => {
+    const reason = event.reason;
+    showRuntimeError(reason && reason.message ? reason.message : String(reason || "非同期処理エラー"));
+  });
+
+  try {
+    await loadSupabaseLibrary();
 "use strict";
 const SUPABASE_URL = "https://znmsbvbtcbtgzgtljxzc.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_yb9oh1nKNgb6uFeN_pPf2Q_kQksgoK6";
@@ -881,6 +936,22 @@ $("search").addEventListener("input",render);$("set").addEventListener("change",
   if(user) await loadCounts();
  } catch(e) {$("status").textContent="読み込みエラー："+e.message;}
 })();
+  } catch (error) {
+    console.error("Lorcana app initialization error:", error);
+    const message = "画面の初期化に失敗しました：" + (error && error.message ? error.message : String(error));
+    const status = document.getElementById("status");
+    if (status) {
+      status.textContent = message + " ページを再読み込みしてください。";
+      status.className = "status-error error";
+    } else {
+      const notice = document.createElement("div");
+      notice.textContent = message;
+      notice.style.cssText = "margin:12px;padding:12px;background:#7f1d1d;color:#fff;border-radius:8px;position:relative;z-index:99999";
+      document.body.prepend(notice);
+    }
+  }
+})();
+
 </script>
 </body>
 </html>

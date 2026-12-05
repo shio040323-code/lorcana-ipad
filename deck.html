@@ -153,13 +153,68 @@ main{max-width:1050px;margin:0 auto;padding:12px}
   <h2>複数デッキで重複するカード（B）</h2>
   <p class="muted">複数のデッキで重複して使われているカードを表示します。デッキは同時に使わずカードを使い回す前提で、必要枚数は各デッキの最大枚数で判定します。</p>
   <div class="summary"><div class="stat"><b id="commonKinds">0</b>共通不足カード種類</div><div class="stat"><b id="commonDeckCount">0</b>対象デッキ数</div></div>
-  <div class="row print-controls"><button type="button" onclick="printShortages('B')">B一覧を印刷</button><button type="button" onclick="exportShortageData('B')">B不足データを書き出す</button></div>
+  <div class="row print-controls"><button type="button" onclick="printShortages('B')">B一覧を印刷</button><button type="button" onclick="exportShortageData('B')">B不足データを書き出す</button><button type="button" onclick="exportShortageData('TEST')">テスト用データを書き出す</button></div>
   <div id="commonMissingList" class="common-empty">ログインすると集計されます。</div>
  </section>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- Supabase JS is loaded with a CDN fallback by the app bootstrap. -->
 <script>
+
+(async function lorcanaAppBootstrap(){
+  "use strict";
+  async function loadSupabaseLibrary(){
+    if (window.supabase && typeof window.supabase.createClient === "function") return;
+    const urls = [
+      "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",
+      "https://unpkg.com/@supabase/supabase-js@2"
+    ];
+    let lastError = null;
+    for (const url of urls) {
+      try {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          const timer = setTimeout(() => {
+            script.remove();
+            reject(new Error("Supabaseライブラリの読み込みがタイムアウトしました"));
+          }, 12000);
+          script.src = url;
+          script.async = true;
+          script.onload = () => { clearTimeout(timer); resolve(); };
+          script.onerror = () => {
+            clearTimeout(timer);
+            script.remove();
+            reject(new Error("Supabaseライブラリを読み込めません：" + url));
+          };
+          document.head.appendChild(script);
+        });
+        if (window.supabase && typeof window.supabase.createClient === "function") return;
+        throw new Error("Supabaseライブラリの初期化に失敗しました");
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError || new Error("Supabaseライブラリを読み込めませんでした");
+  }
+
+  function showRuntimeError(message) {
+    const status = document.getElementById("status");
+    if (status) {
+      status.textContent = "画面エラー：" + message;
+      status.className = "status-error error";
+    }
+    console.error("Lorcana runtime error:", message);
+  }
+  window.addEventListener("error", event => {
+    showRuntimeError(event.message || "予期しないJavaScriptエラー");
+  });
+  window.addEventListener("unhandledrejection", event => {
+    const reason = event.reason;
+    showRuntimeError(reason && reason.message ? reason.message : String(reason || "非同期処理エラー"));
+  });
+
+  try {
+    await loadSupabaseLibrary();
 "use strict";
 const SUPABASE_URL="https://znmsbvbtcbtgzgtljxzc.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_yb9oh1nKNgb6uFeN_pPf2Q_kQksgoK6";
@@ -472,13 +527,15 @@ function exportShortageData(target){
    if(!old||x.missing>old.missing)unique.set(key,x);
   }
   rows=[...unique.values()];
+ }else if(target==='TEST'){
+  rows=masterCards.slice(0,3).map((c,i)=>({code:c.code,name:c.name,version:c.version,rarity:c.rarity,missing:[2,1,3][i]}));
  }
  const cards=rows.filter(x=>Number(x.missing)>0).map(x=>({
   code:String(x.code||''),name:String(x.name||''),version:String(x.version||''),
   rarity:String(x.rarity||''),count:Math.min(99,Math.max(1,Number(x.missing)||1))
  }));
- if(!cards.length){alert('書き出す不足カードがありません。');return;}
- const payload={format:'lorcana-proxy-shortage',version:1,createdAt:new Date().toISOString(),source:`iPadデッキ管理 ${target}`,cards};
+ if(!cards.length){alert(target==='TEST'?'テスト用カードがありません。カードマスターを確認してください。':'書き出す不足カードがありません。');return;}
+ const payload={format:'lorcana-proxy-shortage',version:1,createdAt:new Date().toISOString(),source:target==='TEST'?'テストデータ':`iPadデッキ管理 ${target}`,cards};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
  const url=URL.createObjectURL(blob);const a=document.createElement('a');
  a.href=url;a.download=`lorcana-shortage-${target.toLowerCase()}-${new Date().toISOString().slice(0,10)}.json`;
@@ -550,6 +607,22 @@ $("importDuelsButton").addEventListener("click",importDuelsDecks);
   setStatus(`カードマスター読込完了：${masterCards.length.toLocaleString()}枚`);
  }catch(e){setStatus("初期化失敗："+e.message,"error");}
 })();
+  } catch (error) {
+    console.error("Lorcana app initialization error:", error);
+    const message = "画面の初期化に失敗しました：" + (error && error.message ? error.message : String(error));
+    const status = document.getElementById("status");
+    if (status) {
+      status.textContent = message + " ページを再読み込みしてください。";
+      status.className = "status-error error";
+    } else {
+      const notice = document.createElement("div");
+      notice.textContent = message;
+      notice.style.cssText = "margin:12px;padding:12px;background:#7f1d1d;color:#fff;border-radius:8px;position:relative;z-index:99999";
+      document.body.prepend(notice);
+    }
+  }
+})();
+
 </script>
 </body>
 </html>
