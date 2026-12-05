@@ -105,6 +105,72 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
  }
 
 </style>
+
+<style id="ipad-diagnostic-style">
+  #ipad-diagnostic-panel {
+    display:none; position:fixed; inset:0; z-index:2147483647;
+    padding:20px; overflow:auto; background:#fff; color:#111;
+    font:16px/1.55 -apple-system,BlinkMacSystemFont,sans-serif;
+  }
+  #ipad-diagnostic-panel .diag-card {
+    max-width:720px; margin:8vh auto; padding:18px;
+    border:2px solid #b91c1c; border-radius:12px; background:#fff;
+  }
+  #ipad-diagnostic-panel h2 { margin:0 0 12px; font-size:20px; }
+  #ipad-diagnostic-panel pre {
+    white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px;
+    background:#f3f4f6; padding:10px; border-radius:8px;
+  }
+  #ipad-diagnostic-panel button {
+    padding:10px 16px; border:0; border-radius:8px;
+    background:#111827; color:white; font-size:15px;
+  }
+</style>
+<div id="ipad-diagnostic-panel" role="alert">
+  <div class="diag-card">
+    <h2>ロルカナ画面の起動エラー</h2>
+    <p>画面の読み込み中にエラーが発生しました。下の情報を消さずに、ChatGPTへ送ってください。</p>
+    <pre id="ipad-diagnostic-message"></pre>
+    <p id="ipad-diagnostic-mode"></p>
+    <button type="button" onclick="location.reload()">再読み込み</button>
+  </div>
+</div>
+<script id="ipad-diagnostic-script">
+(function () {
+  "use strict";
+  var panel, messageBox, modeBox, lastMessage = "";
+  function isStandalone() {
+    return !!(window.navigator.standalone ||
+      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches));
+  }
+  function show(message, detail) {
+    lastMessage = String(message || "原因不明のエラー");
+    if (!panel) {
+      panel = document.getElementById("ipad-diagnostic-panel");
+      messageBox = document.getElementById("ipad-diagnostic-message");
+      modeBox = document.getElementById("ipad-diagnostic-mode");
+    }
+    if (!panel) return;
+    panel.style.display = "block";
+    messageBox.textContent = lastMessage + (detail ? "\n\n" + String(detail) : "");
+    modeBox.textContent = "起動方式：" + (isStandalone() ? "ホーム画面アプリ（スタンドアロン）" : "Safari等のブラウザ") +
+      " ／ 通信：" + (navigator.onLine ? "オンライン" : "オフライン");
+  }
+  window.addEventListener("error", function (event) {
+    show(event.message || "JavaScriptエラー", event.filename ? event.filename + ":" + event.lineno : "");
+  });
+  window.addEventListener("unhandledrejection", function (event) {
+    var reason = event.reason;
+    show(reason && reason.message ? reason.message : String(reason || "非同期処理エラー"),
+      reason && reason.stack ? reason.stack : "");
+  });
+  window.addEventListener("offline", function () {
+    if (lastMessage) show(lastMessage, "ネットワーク接続がオフラインになりました。");
+  });
+  window.lorcanaShowStartupError = show;
+})();
+</script>
+
 </head>
 <body class="collection-page">
 <header>
@@ -183,7 +249,7 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
           const timer = setTimeout(() => {
             script.remove();
             reject(new Error("Supabaseライブラリの読み込みがタイムアウトしました"));
-          }, 12000);
+          }, 25000);
           script.src = url;
           script.async = true;
           script.onload = () => { clearTimeout(timer); resolve(); };
@@ -204,6 +270,7 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
   }
 
   function showRuntimeError(message) {
+    if (window.lorcanaShowStartupError) window.lorcanaShowStartupError(message);
     const status = document.getElementById("status");
     if (status) {
       status.textContent = "画面エラー：" + message;
@@ -938,6 +1005,7 @@ $("search").addEventListener("input",render);$("set").addEventListener("change",
 })();
   } catch (error) {
     console.error("Lorcana app initialization error:", error);
+    if (window.lorcanaShowStartupError) window.lorcanaShowStartupError("初期化エラー：" + (error && error.message ? error.message : String(error)), error && error.stack ? error.stack : "");
     const message = "画面の初期化に失敗しました：" + (error && error.message ? error.message : String(error));
     const status = document.getElementById("status");
     if (status) {
