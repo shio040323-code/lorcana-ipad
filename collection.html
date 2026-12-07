@@ -7,12 +7,12 @@
 <title>ロルカナ コレクション表</title>
 <style>
 *{box-sizing:border-box} body{margin:0;background:#0b1020;color:#f5f7ff;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Meiryo,sans-serif}
-header{position:sticky;top:0;background:rgba(13,19,39,.97);color:#f5f7ff;border-bottom:1px solid #343d5b;padding:10px;z-index:5;backdrop-filter:blur(10px)}
+header{position:sticky;top:0;background:rgba(13,19,39,.97);color:#f5f7ff;border-bottom:1px solid #343d5b;padding:10px;z-index:5;backdrop-filter:none;-webkit-backdrop-filter:none}
 h1{font-size:20px;margin:0 0 8px;letter-spacing:.02em} .row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 .rarity{display:inline-flex;align-items:center;gap:6px;font-size:11px;line-height:1.25;font-weight:800;border:1px solid #69728c;border-radius:7px;padding:4px 7px;margin:0 4px 3px 0;color:#e8edf9;background:linear-gradient(135deg,#42495f,#171d31);box-shadow:inset 0 1px 0 #ffffff24,0 2px 5px #0003;letter-spacing:.01em}.rarity::before{content:"";display:inline-block;width:20px;height:20px;flex:0 0 20px;background:linear-gradient(145deg,#fff,#c6cee4 55%,#7b88a8);filter:drop-shadow(0 1px 2px #0008)}
 .rarity.common{color:#e5e9f4;border-color:#8a91a6}.rarity.uncommon{color:#f0e6ff;border-color:#c3a5f6;background:linear-gradient(135deg,#61517d,#28203d)}.rarity.rare{color:#ffd49b;border-color:#cf8a42;background:linear-gradient(135deg,#8d4c21,#332015)}.rarity.super{color:#e1eaff;border-color:#b9c5e7;background:linear-gradient(135deg,#606b86,#252c40)}.rarity.legendary{color:#ffe58a;border-color:#e7bd42;background:linear-gradient(135deg,#8c6818,#33270c)}.rarity.epic{color:#f3dcff;border-color:#d77bff;background:linear-gradient(135deg,#7d36a4,#24123e)}.rarity.enchanted{color:#e6f7ff;border-color:#c4d7ed;background:linear-gradient(135deg,#8a9db8,#26364e)}.rarity.iconic{color:#fff0ff;border-color:#ff79d5;background:linear-gradient(135deg,#e88ac7,#3e64d5 55%,#44d6c2)}
 .rarity.common::before{border-radius:50%;clip-path:circle(48%);background:linear-gradient(135deg,#fff,#9ba8c7)}.rarity.uncommon::before{clip-path:polygon(10% 0,90% 0,90% 55%,50% 100%,10% 55%);background:linear-gradient(135deg,#fff,#c7b6ff)}.rarity.rare::before{clip-path:polygon(50% 0,100% 100%,0 100%);background:linear-gradient(135deg,#ffd08b,#b76522)}.rarity.super::before{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);background:linear-gradient(135deg,#fff,#9caacb)}.rarity.legendary::before{clip-path:polygon(50% 0,97% 35%,79% 92%,21% 92%,3% 35%);background:linear-gradient(135deg,#fff3a6,#d59a17)}.rarity.epic::before{clip-path:polygon(0 72%,0 52%,3% 36%,9% 22%,19% 10%,32% 3%,43% 0,50% 0,57% 0,68% 3%,81% 10%,91% 22%,97% 36%,100% 52%,100% 72%,83% 80%,67% 88%,50% 100%,33% 88%,17% 80%);background-color:#ff8ee8;background-image:radial-gradient(circle at 25% 30%,#fff7b5 0 2px,transparent 2.5px),radial-gradient(circle at 65% 45%,#fff7b5 0 2px,transparent 2.5px),radial-gradient(circle at 45% 65%,#fff7b5 0 2px,transparent 2.5px),linear-gradient(135deg,#58dfff,#ffe7a0 42%,#ff83dc 72%,#b7a0ff)}.rarity.enchanted::before{clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);background:linear-gradient(135deg,#fff,#8c9cb8)}.rarity.iconic::before{clip-path:polygon(28% 0,72% 0,100% 28%,100% 72%,72% 100%,28% 100%,0 72%,0 28%);background:linear-gradient(135deg,#ffb8e8,#52d9ff 55%,#d9ff8b)}
-input,button,select{font-size:15px;padding:9px;border:1px solid #4d5878;border-radius:8px;background:#171f36;color:#f5f7ff} input{min-width:0;flex:1} input::placeholder{color:#aeb8d0}
+input,button,select{font-size:16px;padding:9px;border:1px solid #4d5878;border-radius:8px;background:#171f36;color:#f5f7ff} input{-webkit-appearance:none;appearance:none;min-width:0;flex:1;font-size:16px;line-height:1.3;touch-action:manipulation} input::placeholder{color:#aeb8d0}
 button{cursor:pointer} button:hover{filter:brightness(1.15)} #deckLinkButton{background:#6841a5;border-color:#8a5ac2;color:#fff;font-weight:800} .primary{background:linear-gradient(135deg,#176fc1,#5735a5);color:#fff;border:1px solid #628ee2;font-weight:800;box-shadow:0 3px 10px #0003}
 #status{font-size:12px;color:#b8c2dc;margin-top:6px;min-height:16px}
 .sync-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:7px;font-size:11px}
@@ -104,78 +104,20 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
   body.count-print-mode .count-print-info.single-ink{background:var(--ink1)!important}
  }
 
-</style>
 
-<style id="ipad-diagnostic-style">
-  #ipad-diagnostic-panel {
-    display:none; position:fixed; inset:0; z-index:2147483647;
-    padding:20px; overflow:auto; background:#fff; color:#111;
-    font:16px/1.55 -apple-system,BlinkMacSystemFont,sans-serif;
-  }
-  #ipad-diagnostic-panel .diag-card {
-    max-width:720px; margin:8vh auto; padding:18px;
-    border:2px solid #b91c1c; border-radius:12px; background:#fff;
-  }
-  #ipad-diagnostic-panel h2 { margin:0 0 12px; font-size:20px; }
-  #ipad-diagnostic-panel pre {
-    white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px;
-    background:#f3f4f6; padding:10px; border-radius:8px;
-  }
-  #ipad-diagnostic-panel button {
-    padding:10px 16px; border:0; border-radius:8px;
-    background:#111827; color:white; font-size:15px;
-  }
-</style>
-<div id="ipad-diagnostic-panel" role="alert">
-  <div class="diag-card">
-    <h2>ロルカナ画面の起動エラー</h2>
-    <p>画面の読み込み中にエラーが発生しました。下の情報を消さずに、ChatGPTへ送ってください。</p>
-    <pre id="ipad-diagnostic-message"></pre>
-    <p id="ipad-diagnostic-mode"></p>
-    <button type="button" onclick="location.reload()">再読み込み</button>
-  </div>
-</div>
-<script id="ipad-diagnostic-script">
-(function () {
-  "use strict";
-  var panel, messageBox, modeBox, lastMessage = "";
-  function isStandalone() {
-    return !!(window.navigator.standalone ||
-      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches));
-  }
-  function show(message, detail) {
-    lastMessage = String(message || "原因不明のエラー");
-    if (!panel) {
-      panel = document.getElementById("ipad-diagnostic-panel");
-      messageBox = document.getElementById("ipad-diagnostic-message");
-      modeBox = document.getElementById("ipad-diagnostic-mode");
-    }
-    if (!panel) return;
-    panel.style.display = "block";
-    messageBox.textContent = lastMessage + (detail ? "\n\n" + String(detail) : "");
-    modeBox.textContent = "起動方式：" + (isStandalone() ? "ホーム画面アプリ（スタンドアロン）" : "Safari等のブラウザ") +
-      " ／ 通信：" + (navigator.onLine ? "オンライン" : "オフライン");
-  }
-  window.addEventListener("error", function (event) {
-    show(event.message || "JavaScriptエラー", event.filename ? event.filename + ":" + event.lineno : "");
-  });
-  window.addEventListener("unhandledrejection", function (event) {
-    var reason = event.reason;
-    show(reason && reason.message ? reason.message : String(reason || "非同期処理エラー"),
-      reason && reason.stack ? reason.stack : "");
-  });
-  window.addEventListener("offline", function () {
-    if (lastMessage) show(lastMessage, "ネットワーク接続がオフラインになりました。");
-  });
-  window.lorcanaShowStartupError = show;
-})();
-</script>
+/* iOSホーム画面アプリ：キーボード表示時の描画・フォーカス対策 */
+@supports (-webkit-touch-callout: none) {
+  input, select, textarea { font-size:16px !important; -webkit-appearance:none; appearance:none; }
+  header { -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+  input:focus { outline:2px solid #69baff; outline-offset:1px; }
+}
 
+</style>
 </head>
 <body class="collection-page">
 <header>
 <h1>ロルカナ コレクション表</h1>
-<div class="row"><button id="back">← 未取得カードへ戻る</button><button type="button" id="deckLinkButton" onclick="window.open('./deck.html', '_blank', 'noopener')">デッキ管理</button><button id="highButton" class="primary">高レア</button><button id="printButton" type="button">印刷</button><button id="countPrintButton" type="button" class="primary">枚数記入用印刷</button><span id="total" style="align-self:center;font-size:13px;color:#cbd5ee"></span><span id="missingTotal" style="align-self:center;font-size:13px;font-weight:800;color:#ffb4b4">未取得：ログイン後に表示</span></div>
+<div class="row"><button id="back">← 未取得カードへ戻る</button><button type="button" id="deckLinkButton" onclick="location.href='./deck.html'">デッキ管理</button><button id="highButton" class="primary">高レア</button><button id="printButton" type="button">印刷</button><button id="countPrintButton" type="button" class="primary">枚数記入用印刷</button><span id="total" style="align-self:center;font-size:13px;color:#cbd5ee"></span><span id="missingTotal" style="align-self:center;font-size:13px;font-weight:800;color:#ffb4b4">未取得：ログイン後に表示</span></div>
 <div class="row">
 <input id="email" type="email" placeholder="Supabase登録メール" autocomplete="username">
 <input id="password" type="password" placeholder="パスワード" autocomplete="current-password">
@@ -249,7 +191,7 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
           const timer = setTimeout(() => {
             script.remove();
             reject(new Error("Supabaseライブラリの読み込みがタイムアウトしました"));
-          }, 25000);
+          }, 12000);
           script.src = url;
           script.async = true;
           script.onload = () => { clearTimeout(timer); resolve(); };
@@ -270,7 +212,6 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
   }
 
   function showRuntimeError(message) {
-    if (window.lorcanaShowStartupError) window.lorcanaShowStartupError(message);
     const status = document.getElementById("status");
     if (status) {
       status.textContent = "画面エラー：" + message;
@@ -1005,7 +946,6 @@ $("search").addEventListener("input",render);$("set").addEventListener("change",
 })();
   } catch (error) {
     console.error("Lorcana app initialization error:", error);
-    if (window.lorcanaShowStartupError) window.lorcanaShowStartupError("初期化エラー：" + (error && error.message ? error.message : String(error)), error && error.stack ? error.stack : "");
     const message = "画面の初期化に失敗しました：" + (error && error.message ? error.message : String(error));
     const status = document.getElementById("status");
     if (status) {

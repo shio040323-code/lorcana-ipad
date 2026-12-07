@@ -8,13 +8,13 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1020;color:#f5f7ff;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Meiryo,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-header{position:sticky;top:0;z-index:5;background:rgba(13,19,39,.97);backdrop-filter:blur(10px);padding:12px;border-bottom:1px solid #343d5b}
+header{position:sticky;top:0;z-index:5;background:rgba(13,19,39,.97);backdrop-filter:none;-webkit-backdrop-filter:none;padding:12px;border-bottom:1px solid #343d5b}
 h1{font-size:20px;margin:0 0 9px}
 nav,.row{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:7px 0}
 a,button,input,textarea,select{font:inherit}
 a,.btn,button{border:1px solid #4d5878;border-radius:8px;background:#171f36;color:#f5f7ff;padding:9px 12px;text-decoration:none;cursor:pointer}
 .primary{background:linear-gradient(135deg,#176fc1,#5735a5);border-color:#628ee2;font-weight:800}
-input,textarea{width:100%;border:1px solid #4d5878;border-radius:8px;background:#171f36;color:#f5f7ff;padding:11px;font-size:16px}
+input,textarea{-webkit-appearance:none;appearance:none;width:100%;border:1px solid #4d5878;border-radius:8px;background:#171f36;color:#f5f7ff;padding:11px;font-size:16px}
 textarea{min-height:170px;resize:vertical;line-height:1.45}
 label{display:block;font-size:13px;color:#cbd5ee;margin:10px 0 5px}
 main{max-width:1050px;margin:0 auto;padding:12px}
@@ -78,73 +78,15 @@ main{max-width:1050px;margin:0 auto;padding:12px}
  .common-empty{color:#111!important}
 }
 
-</style>
 
-<style id="ipad-diagnostic-style">
-  #ipad-diagnostic-panel {
-    display:none; position:fixed; inset:0; z-index:2147483647;
-    padding:20px; overflow:auto; background:#fff; color:#111;
-    font:16px/1.55 -apple-system,BlinkMacSystemFont,sans-serif;
-  }
-  #ipad-diagnostic-panel .diag-card {
-    max-width:720px; margin:8vh auto; padding:18px;
-    border:2px solid #b91c1c; border-radius:12px; background:#fff;
-  }
-  #ipad-diagnostic-panel h2 { margin:0 0 12px; font-size:20px; }
-  #ipad-diagnostic-panel pre {
-    white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px;
-    background:#f3f4f6; padding:10px; border-radius:8px;
-  }
-  #ipad-diagnostic-panel button {
-    padding:10px 16px; border:0; border-radius:8px;
-    background:#111827; color:white; font-size:15px;
-  }
-</style>
-<div id="ipad-diagnostic-panel" role="alert">
-  <div class="diag-card">
-    <h2>ロルカナ画面の起動エラー</h2>
-    <p>画面の読み込み中にエラーが発生しました。下の情報を消さずに、ChatGPTへ送ってください。</p>
-    <pre id="ipad-diagnostic-message"></pre>
-    <p id="ipad-diagnostic-mode"></p>
-    <button type="button" onclick="location.reload()">再読み込み</button>
-  </div>
-</div>
-<script id="ipad-diagnostic-script">
-(function () {
-  "use strict";
-  var panel, messageBox, modeBox, lastMessage = "";
-  function isStandalone() {
-    return !!(window.navigator.standalone ||
-      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches));
-  }
-  function show(message, detail) {
-    lastMessage = String(message || "原因不明のエラー");
-    if (!panel) {
-      panel = document.getElementById("ipad-diagnostic-panel");
-      messageBox = document.getElementById("ipad-diagnostic-message");
-      modeBox = document.getElementById("ipad-diagnostic-mode");
-    }
-    if (!panel) return;
-    panel.style.display = "block";
-    messageBox.textContent = lastMessage + (detail ? "\n\n" + String(detail) : "");
-    modeBox.textContent = "起動方式：" + (isStandalone() ? "ホーム画面アプリ（スタンドアロン）" : "Safari等のブラウザ") +
-      " ／ 通信：" + (navigator.onLine ? "オンライン" : "オフライン");
-  }
-  window.addEventListener("error", function (event) {
-    show(event.message || "JavaScriptエラー", event.filename ? event.filename + ":" + event.lineno : "");
-  });
-  window.addEventListener("unhandledrejection", function (event) {
-    var reason = event.reason;
-    show(reason && reason.message ? reason.message : String(reason || "非同期処理エラー"),
-      reason && reason.stack ? reason.stack : "");
-  });
-  window.addEventListener("offline", function () {
-    if (lastMessage) show(lastMessage, "ネットワーク接続がオフラインになりました。");
-  });
-  window.lorcanaShowStartupError = show;
-})();
-</script>
+/* iOSホーム画面アプリ：キーボード表示時の描画・フォーカス対策 */
+@supports (-webkit-touch-callout: none) {
+  input, select, textarea { font-size:16px !important; -webkit-appearance:none; appearance:none; }
+  header { -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+  input:focus { outline:2px solid #69baff; outline-offset:1px; }
+}
 
+</style>
 </head>
 <body>
 <header>
@@ -243,7 +185,7 @@ main{max-width:1050px;margin:0 auto;padding:12px}
           const timer = setTimeout(() => {
             script.remove();
             reject(new Error("Supabaseライブラリの読み込みがタイムアウトしました"));
-          }, 25000);
+          }, 12000);
           script.src = url;
           script.async = true;
           script.onload = () => { clearTimeout(timer); resolve(); };
@@ -264,7 +206,6 @@ main{max-width:1050px;margin:0 auto;padding:12px}
   }
 
   function showRuntimeError(message) {
-    if (window.lorcanaShowStartupError) window.lorcanaShowStartupError(message);
     const status = document.getElementById("status");
     if (status) {
       status.textContent = "画面エラー：" + message;
@@ -676,7 +617,6 @@ $("importDuelsButton").addEventListener("click",importDuelsDecks);
 })();
   } catch (error) {
     console.error("Lorcana app initialization error:", error);
-    if (window.lorcanaShowStartupError) window.lorcanaShowStartupError("初期化エラー：" + (error && error.message ? error.message : String(error)), error && error.stack ? error.stack : "");
     const message = "画面の初期化に失敗しました：" + (error && error.message ? error.message : String(error));
     const status = document.getElementById("status");
     if (status) {
