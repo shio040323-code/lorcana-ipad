@@ -550,6 +550,12 @@ function exportShortageData(target){
  document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
  setStatus(`${cards.length}種類・${cards.reduce((n,c)=>n+c.count,0)}枚のデータを書き出しました。JSONファイルをPCへ転送してください。`,'ok');
 }
+// HTMLのonclick属性から呼び出せるよう、関数をwindowへ公開する。
+// 関数本体は初期化用IIFE内にあるため、この公開がないと
+// printShortages / exportShortageData がグローバルから見えない。
+window.printShortages = printShortages;
+window.exportShortageData = exportShortageData;
+
 window.addEventListener('afterprint',()=>{delete document.body.dataset.printTarget;});
 
 async function loadDeckList(){
