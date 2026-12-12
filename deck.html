@@ -450,6 +450,9 @@ function cardCodeSort(a,b){
  if(pa)return -1;if(pb)return 1;
  return String(a.code||'').localeCompare(String(b.code||''),'ja',{numeric:true});
 }
+function appearancesForCard(perDeck,key){
+ return perDeck.filter(d=>d.cards.has(key)).map(d=>d.name);
+}
 function renderAllDeckShortages(decks){
  const aggregate=new Map(),perDeck=[];
  for(const deck of(decks||[])){
@@ -510,7 +513,8 @@ function renderAllDeckShortages(decks){
   for(const x of common){
    const row=document.createElement('div');row.className='common-row';
    const name=document.createElement('strong');name.textContent=x.name+(x.version?' / '+x.version:'');
-   const sub=document.createElement('small');sub.textContent=x.code+'　'+x.rarity+'　'+x.appearances+'デッキで使用　最大必要デッキ：'+x.maxDeckNames.join('、');name.appendChild(sub);
+   const usedDeckNames=appearancesForCard(perDeck,x.key);
+   const sub=document.createElement('small');sub.textContent=x.code+'　'+x.rarity+'　'+x.appearances+'デッキで使用　使用デッキ：'+usedDeckNames.join('、')+'　／ 最大必要デッキ：'+x.maxDeckNames.join('、');name.appendChild(sub);
    const req=document.createElement('div');req.className='num';req.textContent='最大必要 '+x.maxRequired;
    const own=document.createElement('div');own.className='num';own.textContent='所持 '+x.have;
    const status=document.createElement('div');status.className='num '+(x.missing>0?'short':'');
