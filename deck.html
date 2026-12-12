@@ -461,13 +461,14 @@ function renderAllDeckShortages(decks){
    item.code=c.code||item.code;item.name=c.name||item.name;item.version=c.version||item.version;item.rarity=c.rarity||item.rarity;
    aggregate.set(key,item);
   }
-  perDeck.push({name:deck.name,cards:map});
+  perDeck.push({name:String(deck.name||'名称未設定'),cards:map});
  }
- // A: every card in any deck, with reusable-card logic (maximum requirement in one deck).
+ // A: カードを使い回す前提。最大枚数を必要とするデッキ名も記録する。
  const rows=[...aggregate.entries()].map(([key,item])=>{
   const maxRequired=Math.max(0,...perDeck.map(d=>d.cards.get(key)||0));
+  const maxDeckNames=perDeck.filter(d=>(d.cards.get(key)||0)===maxRequired&&maxRequired>0).map(d=>d.name);
   const have=owned.get(key)?.total||0;
-  return {...item,key,have,maxRequired,missing:Math.max(0,maxRequired-have)};
+  return {...item,key,have,maxRequired,maxDeckNames,missing:Math.max(0,maxRequired-have)};
  }).filter(x=>x.missing>0).sort(cardCodeSort);
  shortageRowsA=rows;
  $('aggregateKinds').textContent=rows.length;
@@ -480,21 +481,22 @@ function renderAllDeckShortages(decks){
   for(const x of rows){
    const row=document.createElement('div');row.className='common-row';
    const name=document.createElement('strong');name.textContent=x.name+(x.version?' / '+x.version:'');
-   const sub=document.createElement('small');sub.textContent=x.code+'　'+x.rarity;name.appendChild(sub);
+   const sub=document.createElement('small');sub.textContent=x.code+'　'+x.rarity+'　不足デッキ：'+x.maxDeckNames.join('、');name.appendChild(sub);
    const req=document.createElement('div');req.className='num';req.textContent='最大必要 '+x.maxRequired;
    const own=document.createElement('div');own.className='num';own.textContent='所持 '+x.have;
    const miss=document.createElement('div');miss.className='num short';miss.textContent='不足 '+x.missing;
    row.append(name,req,own,miss);host.appendChild(row);
   }
  }
- // B: only cards used in 2+ decks, same reusable-card logic.
+ // B: 2デッキ以上で使用するカード。最大必要枚数のデッキ名を表示。
  const common=[];
  for(const [key,item] of aggregate){
   const appearances=perDeck.filter(d=>d.cards.has(key));
   if(appearances.length<2)continue;
   const maxRequired=Math.max(...appearances.map(d=>d.cards.get(key)||0));
+  const maxDeckNames=appearances.filter(d=>(d.cards.get(key)||0)===maxRequired).map(d=>d.name);
   const have=owned.get(key)?.total||0;
-  common.push({...item,key,have,appearances:appearances.length,maxRequired,missing:Math.max(0,maxRequired-have)});
+  common.push({...item,key,have,appearances:appearances.length,maxRequired,maxDeckNames,missing:Math.max(0,maxRequired-have)});
  }
  common.sort(cardCodeSort);
  shortageRowsB=common.filter(x=>x.missing>0);
@@ -508,7 +510,7 @@ function renderAllDeckShortages(decks){
   for(const x of common){
    const row=document.createElement('div');row.className='common-row';
    const name=document.createElement('strong');name.textContent=x.name+(x.version?' / '+x.version:'');
-   const sub=document.createElement('small');sub.textContent=x.code+'　'+x.rarity+'　'+x.appearances+'デッキで使用';name.appendChild(sub);
+   const sub=document.createElement('small');sub.textContent=x.code+'　'+x.rarity+'　'+x.appearances+'デッキで使用　最大必要デッキ：'+x.maxDeckNames.join('、');name.appendChild(sub);
    const req=document.createElement('div');req.className='num';req.textContent='最大必要 '+x.maxRequired;
    const own=document.createElement('div');own.className='num';own.textContent='所持 '+x.have;
    const status=document.createElement('div');status.className='num '+(x.missing>0?'short':'');
@@ -596,12 +598,15 @@ async function loadDeckList(){
     if(!confirm("「"+deck.name+"」を削除しますか？"))return;
     del.disabled=true;
     try{
-     const {error:deleteError}=await sb.from("lorcana_decks").delete().eq("id",deck.id).eq("user_id",user.id);
+     // 削除対象IDを返してもらい、実際に削除されたことまで確認する。
+     const {data:deletedRows,error:deleteError}=await sb.from("lorcana_decks")
+      .delete().eq("id",deck.id).eq("user_id",user.id).select("id");
      if(deleteError) throw deleteError;
+     if(!deletedRows||deletedRows.length===0) throw new Error("削除対象が見つからないか、削除権限がありません。SupabaseのRLS設定を確認してください。");
      if(currentDeckId===deck.id)currentDeckId=null;
-     // 削除後にSupabaseから再取得し、不足表A・重複カード表Bを両方再計算。
+     // 最新データを再取得し、A・B両方の不足表を再集計してから完了表示。
      await loadDeckList();
-     setStatus("デッキを削除し、不足表を最新状態に更新しました。","ok");
+     setStatus("デッキを削除し、不足表A・Bを最新状態に更新しました。","ok");
     }catch(e){
      del.disabled=false;
      setStatus("デッキ削除・不足表更新失敗："+(e.message||e),"error");
