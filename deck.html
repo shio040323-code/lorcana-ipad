@@ -559,37 +559,62 @@ window.exportShortageData = exportShortageData;
 window.addEventListener('afterprint',()=>{delete document.body.dataset.printTarget;});
 
 async function loadDeckList(){
- if(!user){$("deckList").textContent="ログインすると保存済みデッキが表示されます。";renderAllDeckShortages([]);return;}
- const {data,error}=await sb.from("lorcana_decks")
-  .select("id,name,cards,raw_text,updated_at")
-  .eq("user_id",user.id).order("updated_at",{ascending:false});
- if(error){$("deckList").textContent="読み込み失敗："+error.message;return;}
- const host=$("deckList");host.innerHTML="";
- if(!data?.length){host.textContent="保存済みデッキはありません。";renderAllDeckShortages([]);return;}
- for(const deck of data){
-  const row=document.createElement("div");row.className="saved-deck";
-  const meta=document.createElement("div");meta.className="meta";
-  const title=document.createElement("strong");title.textContent=deck.name;
-  const small=document.createElement("small");small.textContent=`${(deck.cards||[]).reduce((s,c)=>s+Number(c.qty||0),0)}枚　更新：${new Date(deck.updated_at).toLocaleString("ja-JP")}`;
-  meta.append(title,small);
-  const actions=document.createElement("div");actions.className="actions";
-  const open=document.createElement("button");open.textContent="読み込む";
-  open.addEventListener("click",()=>{
-   currentDeckId=deck.id;$("deckName").value=deck.name;$("deckText").value=deck.raw_text||"";
-   parseDeck();window.scrollTo({top:0,behavior:"smooth"});
-  });
-  const del=document.createElement("button");del.textContent="削除";
-  del.addEventListener("click",async()=>{
-   if(!confirm("「"+deck.name+"」を削除しますか？"))return;
-   const {error}=await sb.from("lorcana_decks").delete().eq("id",deck.id).eq("user_id",user.id);
-   if(error){setStatus("削除失敗："+error.message,"error");return;}
-   if(currentDeckId===deck.id)currentDeckId=null;
-   await loadDeckList();setStatus("デッキを削除しました。","ok");
-  });
-  actions.append(open,del);row.append(meta,actions);host.appendChild(row);
+ if(!user){
+  $("deckList").textContent="ログインすると保存済みデッキが表示されます。";
+  renderAllDeckShortages([]);
+  return;
  }
- renderAllDeckShortages(data);
+ try{
+  const {data,error}=await sb.from("lorcana_decks")
+   .select("id,name,cards,raw_text,updated_at")
+   .eq("user_id",user.id).order("updated_at",{ascending:false});
+  if(error) throw error;
+
+  // 最新の取得結果を先に不足表へ反映する。一覧の描画状況に左右されない。
+  const latestDecks=Array.isArray(data)?data:[];
+  renderAllDeckShortages(latestDecks);
+
+  const host=$("deckList");host.innerHTML="";
+  if(!latestDecks.length){
+   host.textContent="保存済みデッキはありません。";
+   return;
+  }
+  for(const deck of latestDecks){
+   const row=document.createElement("div");row.className="saved-deck";
+   const meta=document.createElement("div");meta.className="meta";
+   const title=document.createElement("strong");title.textContent=deck.name;
+   const small=document.createElement("small");small.textContent=`${(deck.cards||[]).reduce((s,c)=>s+Number(c.qty||0),0)}枚　更新：${new Date(deck.updated_at).toLocaleString("ja-JP")}`;
+   meta.append(title,small);
+   const actions=document.createElement("div");actions.className="actions";
+   const open=document.createElement("button");open.textContent="読み込む";
+   open.addEventListener("click",()=>{
+    currentDeckId=deck.id;$("deckName").value=deck.name;$("deckText").value=deck.raw_text||"";
+    parseDeck();window.scrollTo({top:0,behavior:"smooth"});
+   });
+   const del=document.createElement("button");del.textContent="削除";
+   del.addEventListener("click",async()=>{
+    if(!confirm("「"+deck.name+"」を削除しますか？"))return;
+    del.disabled=true;
+    try{
+     const {error:deleteError}=await sb.from("lorcana_decks").delete().eq("id",deck.id).eq("user_id",user.id);
+     if(deleteError) throw deleteError;
+     if(currentDeckId===deck.id)currentDeckId=null;
+     // 削除後にSupabaseから再取得し、不足表A・重複カード表Bを両方再計算。
+     await loadDeckList();
+     setStatus("デッキを削除し、不足表を最新状態に更新しました。","ok");
+    }catch(e){
+     del.disabled=false;
+     setStatus("デッキ削除・不足表更新失敗："+(e.message||e),"error");
+    }
+   });
+   actions.append(open,del);row.append(meta,actions);host.appendChild(row);
+  }
+ }catch(e){
+  $("deckList").textContent="読み込み失敗："+(e.message||e);
+  setStatus("デッキ一覧・不足表の更新に失敗しました："+(e.message||e),"error");
+ }
 }
+
 $("login").addEventListener("click",async()=>{
  const email=$("email").value.trim(),password=$("password").value;
  if(!email||!password){setStatus("メールアドレスとパスワードを入力してください。","error");return;}
