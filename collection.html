@@ -124,6 +124,7 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
 .binder-slot .slot-index{position:absolute;top:3px;left:4px;font-size:10px;color:#aab4ca}
 .binder-slot .slot-code{font-size:clamp(10px,2.5vw,15px);font-weight:900;overflow-wrap:anywhere;color:#fff}
 .binder-slot .slot-card-image{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
+.binder-slot .slot-cover-image{object-fit:cover;background:#080b18}
 .binder-slot .slot-card-overlay{position:absolute;left:0;right:0;bottom:0;padding:16px 3px 4px;background:linear-gradient(transparent,#000d);z-index:1}
 .binder-slot .slot-card-overlay .slot-code{font-size:clamp(9px,2.1vw,13px);text-shadow:0 1px 3px #000}
 .binder-slot .slot-card-overlay .slot-name{font-size:clamp(7px,1.6vw,10px);color:#fff;text-shadow:0 1px 3px #000;margin-top:2px}
@@ -1005,8 +1006,18 @@ function binderRender(){
   cell.dataset.slot=String(i);
   const idx=document.createElement("span");idx.className="slot-index";idx.textContent=String(i+1);cell.appendChild(idx);
   if(code){
+   const isCover=String(code).startsWith("__COVER__");
+   if(isCover){
+    const setCode=String(code).slice("__COVER__".length);
+    const img=document.createElement("img");
+    img.className="slot-card-image slot-cover-image";
+    img.loading="lazy";
+    img.alt=setCode.toUpperCase()+" 表紙";
+    img.src="./covers/"+setCode.toUpperCase()+".webp";
+    img.onerror=()=>{img.remove();const fallback=document.createElement("span");fallback.className="slot-code";fallback.textContent=setCode.toUpperCase()+" 表紙画像なし";cell.appendChild(fallback);};
+    cell.appendChild(img);
+   }else{
    const c=binderCard(code);
-   const content=document.createElement("span");
    const imageName=String(c?.image||"").trim();
    if(imageName){
     const img=document.createElement("img");
@@ -1021,7 +1032,8 @@ function binderRender(){
    const cd=document.createElement("div");cd.className="slot-code";cd.textContent=code;overlay.appendChild(cd);
    const nm=document.createElement("div");nm.className="slot-name";nm.textContent=c?(c.name+(c.version?" / "+c.version:"")):"カード情報なし";overlay.appendChild(nm);
    cell.appendChild(overlay);
-   const rm=document.createElement("span");rm.className="slot-remove";rm.textContent="×";rm.title="このカードを外す";rm.addEventListener("click",ev=>{ev.stopPropagation();slots[i]=null;binderSelectedSlot=null;binderSave();binderRender();});cell.appendChild(rm);
+   const rm=document.createElement("span");rm.className="slot-remove";rm.textContent="×";rm.title=isCover?"表紙画像を外す":"このカードを外す";rm.addEventListener("click",ev=>{ev.stopPropagation();slots[i]=null;binderSelectedSlot=null;binderSave();binderRender();});cell.appendChild(rm);
+   }
   }else{const plus=document.createElement("span");plus.className="slot-add";plus.textContent="＋";cell.appendChild(plus);}
   cell.addEventListener("click",()=>binderTapSlot(i));
   cell.draggable=!!code;
@@ -1036,7 +1048,7 @@ function binderRender(){
  $("binderPageBottom").textContent=`${binderPageIndex+1} / ${pages.length}`;
  $("binderFrontButton").classList.toggle("primary",binderFace==="front");
  $("binderBackButton").classList.toggle("primary",binderFace==="back");
- const total= pages.reduce((n,p)=>n+p.front.filter(Boolean).length+p.back.filter(Boolean).length,0);
+ const total= pages.reduce((n,p)=>n+p.front.filter(x=>x&&!String(x).startsWith("__COVER__")).length+p.back.filter(x=>x&&!String(x).startsWith("__COVER__")).length,0);
  $("binderSummary").textContent=`収納済み ${total}枚（${binderSetLabel(binderSet)}・表裏合計）／ 1リフィル18ポケット`;
  $("binderPrevButton").disabled=$("binderPrevBottom").disabled=binderPageIndex<=0;
  $("binderNextButton").disabled=$("binderNextBottom").disabled=binderPageIndex>=pages.length-1;
@@ -1092,7 +1104,7 @@ function binderAutoPlace(){
  });
  // 各弾の先頭にタイトルカード用の空きポケットを1つ確保
  const sequence=[];let previousSet=null;
- for(const c of owned){const set=binderSetFromCode(c.code);if(set!==previousSet){sequence.push(null);previousSet=set;}sequence.push(c.code);}
+ for(const c of owned){const set=binderSetFromCode(c.code);if(set!==previousSet){sequence.push("__COVER__"+set);previousSet=set;}sequence.push(c.code);}
  const pageCount=Math.max(1,Math.ceil(sequence.length/18));
  if(!f.layouts||typeof f.layouts!=="object")f.layouts={};
  f.layouts[binderSet]=Array.from({length:pageCount},(_,i)=>{
