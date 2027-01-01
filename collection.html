@@ -105,6 +105,41 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
  }
 
 
+
+/* 9ポケット収納シミュレーション */
+#binderScreen{display:none;position:fixed;inset:0;z-index:80;background:#090f20;color:#f5f7ff;overflow:auto;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom)}
+#binderScreen.open{display:block}
+.binder-top{position:sticky;top:0;z-index:3;background:#0d1428f5;padding:8px 0 10px;border-bottom:1px solid #34405f}
+.binder-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.binder-title h2{font-size:18px;margin:0}
+.binder-controls{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.binder-controls button,.binder-controls select,.binder-controls input{font-size:14px;padding:8px;min-height:38px}
+.binder-summary{font-size:12px;color:#c4cce0;margin-top:7px}
+.binder-page-wrap{max-width:720px;margin:12px auto 20px}
+.binder-page-label{text-align:center;font-size:13px;color:#c8d2e9;margin:8px 0}
+.binder-page{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;background:#05070d;border:2px solid #424b63;border-radius:12px;padding:10px;box-shadow:0 10px 30px #0008}
+.binder-slot{position:relative;aspect-ratio:67/94;min-width:0;border:1px solid #69738b;border-radius:5px;background:linear-gradient(145deg,#171b25,#080a10);overflow:hidden;display:flex;align-items:center;justify-content:center;padding:4px;text-align:center;touch-action:pan-y}
+.binder-slot.empty{background:linear-gradient(145deg,#151923,#090b12);border-style:dashed}
+.binder-slot.selected{outline:3px solid #69baff;outline-offset:-3px}
+.binder-slot .slot-index{position:absolute;top:3px;left:4px;font-size:10px;color:#aab4ca}
+.binder-slot .slot-code{font-size:clamp(10px,2.5vw,15px);font-weight:900;overflow-wrap:anywhere;color:#fff}
+.binder-slot .slot-name{font-size:clamp(8px,1.8vw,11px);line-height:1.25;color:#dce4f5;margin-top:4px;max-height:4.8em;overflow:hidden}
+.binder-slot .slot-remove{position:absolute;right:2px;top:1px;border:0;background:#7f1d1d;color:#fff;padding:1px 5px;font-size:12px;min-height:22px}
+.binder-slot .slot-add{font-size:24px;color:#8994ac}
+.binder-page-nav{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:10px}
+.binder-page-nav button{min-width:74px}
+.binder-picker{display:none;position:fixed;inset:0;z-index:90;background:#000b;align-items:flex-end;justify-content:center}
+.binder-picker.open{display:flex}
+.binder-picker-panel{width:min(100%,720px);max-height:82dvh;overflow:auto;background:#151e35;border:1px solid #526080;border-radius:16px 16px 0 0;padding:12px}
+.binder-picker-head{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:-12px;background:#151e35;padding:4px 0 10px;z-index:1}
+.binder-picker-head h3{margin:0;font-size:17px}
+#binderSearch{width:100%;margin-bottom:8px}
+#binderCardResults{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.binder-result{display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:65px;background:#202b46;border-color:#536487;overflow:hidden}
+.binder-result strong{font-size:13px}.binder-result small{font-size:11px;color:#c1cce2;margin-top:3px}
+.binder-help{font-size:11px;color:#b8c4dc;line-height:1.5;margin-top:10px}
+@media(min-width:700px){.binder-page{gap:10px;padding:14px}.binder-slot{border-radius:7px}.binder-page-wrap{max-width:560px}}
+
 /* iOSホーム画面アプリ：キーボード表示時の描画・フォーカス対策 */
 @supports (-webkit-touch-callout: none) {
   input, select, textarea { font-size:16px !important; -webkit-appearance:none; appearance:none; }
@@ -117,7 +152,7 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
 <body class="collection-page">
 <header>
 <h1>ロルカナ コレクション表</h1>
-<div class="row"><button id="back">← 未取得カードへ戻る</button><button type="button" id="deckLinkButton" onclick="location.href='./deck.html'">デッキ管理</button><button id="highButton" class="primary">高レア</button><button id="printButton" type="button">印刷</button><button id="countPrintButton" type="button" class="primary">枚数記入用印刷</button><span id="total" style="align-self:center;font-size:13px;color:#cbd5ee"></span><span id="missingTotal" style="align-self:center;font-size:13px;font-weight:800;color:#ffb4b4">未取得：ログイン後に表示</span></div>
+<div class="row"><button id="back">← 未取得カードへ戻る</button><button type="button" id="deckLinkButton" onclick="location.href='./deck.html'">デッキ管理</button><button id="highButton" class="primary">高レア</button><button id="printButton" type="button">印刷</button><button id="countPrintButton" type="button" class="primary">枚数記入用印刷</button><button id="binderOpenButton" type="button" class="primary">収納シミュレーション</button><span id="total" style="align-self:center;font-size:13px;color:#cbd5ee"></span><span id="missingTotal" style="align-self:center;font-size:13px;font-weight:800;color:#ffb4b4">未取得：ログイン後に表示</span></div>
 <div class="row">
 <input id="email" type="email" placeholder="Supabase登録メール" autocomplete="username">
 <input id="password" type="password" placeholder="パスワード" autocomplete="current-password">
@@ -148,6 +183,42 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
 <div id="status" class="status-idle">ログインするとPC・iPad間で枚数を共有できます。</div>
 </header>
 <div id="cards"></div>
+
+<div id="binderScreen" aria-label="9ポケット収納シミュレーション">
+ <div class="binder-top">
+  <div class="binder-title"><h2>9ポケット収納シミュレーション</h2><button id="binderCloseButton" type="button">閉じる</button></div>
+  <div class="binder-controls">
+   <select id="binderFileSelect" aria-label="ファイル選択"><option value="1">ファイル1</option></select>
+   <button id="binderRenameButton" type="button">名前変更</button>
+   <button id="binderAddFileButton" type="button">＋ファイル</button>
+   <button id="binderAutoButton" type="button" class="primary">所持カードを自動配置</button>
+   <button id="binderAddPageButton" type="button">＋リフィル</button>
+   <button id="binderClearPageButton" type="button">この面をクリア</button>
+  </div>
+  <div class="binder-controls">
+   <button id="binderFrontButton" type="button" class="primary">表面</button>
+   <button id="binderBackButton" type="button">裏面</button>
+   <button id="binderPrevButton" type="button">← 前</button>
+   <button id="binderNextButton" type="button">次 →</button>
+   <span id="binderPageInfo" style="align-self:center;font-size:13px"></span>
+  </div>
+  <div class="binder-summary" id="binderSummary">表面・裏面は別々に保存されます。</div>
+ </div>
+ <div class="binder-page-wrap">
+  <div class="binder-page-label" id="binderPageLabel">ファイル1 / リフィル1 / 表面</div>
+  <div class="binder-page" id="binderPage"></div>
+  <div class="binder-page-nav"><button id="binderPrevBottom">← 前ページ</button><span id="binderPageBottom"></span><button id="binderNextBottom">次ページ →</button></div>
+  <div class="binder-help">空きポケットをタップしてカードを選択します。カードが入ったポケットをタップすると入れ替え先を選べます。長押し・ドラッグにも対応しています。収納内容はこの端末に自動保存されます。</div>
+ </div>
+</div>
+<div class="binder-picker" id="binderPicker">
+ <div class="binder-picker-panel">
+  <div class="binder-picker-head"><h3 id="binderPickerTitle">カードを選択</h3><button id="binderPickerClose" type="button">閉じる</button></div>
+  <input id="binderSearch" type="search" placeholder="カード番号・カード名で検索">
+  <div id="binderCardResults"></div>
+ </div>
+</div>
+
 <div id="printTableWrap" aria-hidden="true"></div>
 <div id="resetPasswordPanel" role="dialog" aria-modal="true" aria-label="パスワード再設定">
  <div class="reset-box">
@@ -865,6 +936,130 @@ $("logout").addEventListener("click",async()=>{
  await sb.auth.signOut();user=null;counts=new Map();authUI();render();closeInput();
  setSyncState("idle","未ログイン");setStatus("ログアウトしました。");
 });
+
+// ===== 9ポケット収納シミュレーション =====
+// 収納データはコレクション枚数データとは分離して端末内に保存する。
+const BINDER_STORAGE_KEY = "lorcana_binder_layout_v1";
+let binderState = {files:[{id:"1",name:"ファイル1",pages:[{front:Array(9).fill(null),back:Array(9).fill(null)}]}]};
+let binderFace = "front", binderPageIndex = 0, binderSelectedSlot = null, binderPickerTarget = null, binderDragFrom = null;
+function binderLoad(){
+ try{
+  const raw=localStorage.getItem(BINDER_STORAGE_KEY);
+  if(raw){const parsed=JSON.parse(raw);if(parsed&&Array.isArray(parsed.files)&&parsed.files.length)binderState=parsed;}
+ }catch(e){console.warn("収納データを読み込めません",e);}
+ binderState.files.forEach(f=>{
+  if(!Array.isArray(f.pages)||!f.pages.length)f.pages=[{front:Array(9).fill(null),back:Array(9).fill(null)}];
+  f.pages.forEach(p=>{if(!Array.isArray(p.front))p.front=Array(9).fill(null);if(!Array.isArray(p.back))p.back=Array(9).fill(null);p.front.length=9;p.back.length=9;});
+ });
+}
+function binderSave(){
+ try{localStorage.setItem(BINDER_STORAGE_KEY,JSON.stringify(binderState));}
+ catch(e){$("binderSummary").textContent="保存できません。端末の空き容量を確認してください。";}
+}
+function binderFile(){return binderState.files.find(f=>f.id===$("binderFileSelect").value)||binderState.files[0];}
+function binderSlots(){const f=binderFile();return f.pages[binderPageIndex][binderFace];}
+function binderCard(code){return cards.find(c=>norm(c.code)===norm(code));}
+function binderRenderFiles(){
+ const sel=$("binderFileSelect"),current=sel.value;
+ sel.innerHTML="";
+ binderState.files.forEach(f=>{const o=document.createElement("option");o.value=f.id;o.textContent=f.name;sel.appendChild(o);});
+ if(binderState.files.some(f=>f.id===current))sel.value=current;
+ binderPageIndex=Math.min(binderPageIndex,binderFile().pages.length-1);
+}
+function binderRender(){
+ const f=binderFile(),slots=binderSlots(),host=$("binderPage");
+ host.innerHTML="";
+ slots.forEach((code,i)=>{
+  const cell=document.createElement("button");cell.type="button";cell.className="binder-slot"+(code?"":" empty")+(binderSelectedSlot===i?" selected":"");
+  cell.dataset.slot=String(i);
+  const idx=document.createElement("span");idx.className="slot-index";idx.textContent=String(i+1);cell.appendChild(idx);
+  if(code){
+   const c=binderCard(code);
+   const content=document.createElement("span");
+   const cd=document.createElement("div");cd.className="slot-code";cd.textContent=code;content.appendChild(cd);
+   const nm=document.createElement("div");nm.className="slot-name";nm.textContent=c?(c.name+(c.version?" / "+c.version:"")):"カード情報なし";content.appendChild(nm);
+   cell.appendChild(content);
+   const rm=document.createElement("span");rm.className="slot-remove";rm.textContent="×";rm.title="このカードを外す";rm.addEventListener("click",ev=>{ev.stopPropagation();slots[i]=null;binderSelectedSlot=null;binderSave();binderRender();});cell.appendChild(rm);
+  }else{const plus=document.createElement("span");plus.className="slot-add";plus.textContent="＋";cell.appendChild(plus);}
+  cell.addEventListener("click",()=>binderTapSlot(i));
+  cell.draggable=!!code;
+  cell.addEventListener("dragstart",()=>{binderDragFrom=i;});
+  cell.addEventListener("dragover",ev=>ev.preventDefault());
+  cell.addEventListener("drop",ev=>{ev.preventDefault();if(binderDragFrom===null||binderDragFrom===i)return;const a=slots[binderDragFrom];slots[binderDragFrom]=slots[i];slots[i]=a;binderDragFrom=null;binderSelectedSlot=null;binderSave();binderRender();});
+  host.appendChild(cell);
+ });
+ const faceName=binderFace==="front"?"表面":"裏面";
+ $("binderPageLabel").textContent=`${f.name} / リフィル${binderPageIndex+1} / ${faceName}`;
+ $("binderPageInfo").textContent=`${binderPageIndex+1} / ${f.pages.length}枚`;
+ $("binderPageBottom").textContent=`${binderPageIndex+1} / ${f.pages.length}`;
+ $("binderFrontButton").classList.toggle("primary",binderFace==="front");
+ $("binderBackButton").classList.toggle("primary",binderFace==="back");
+ const total= f.pages.reduce((n,p)=>n+p.front.filter(Boolean).length+p.back.filter(Boolean).length,0);
+ $("binderSummary").textContent=`収納済み ${total}枚（このファイル全体・表裏合計）／ 1リフィル18ポケット`;
+ $("binderPrevButton").disabled=$("binderPrevBottom").disabled=binderPageIndex<=0;
+ $("binderNextButton").disabled=$("binderNextBottom").disabled=binderPageIndex>=f.pages.length-1;
+}
+function binderTapSlot(i){
+ const slots=binderSlots();
+ if(binderSelectedSlot!==null){
+  if(binderSelectedSlot===i){binderSelectedSlot=null;binderRender();return;}
+  const a=slots[binderSelectedSlot];slots[binderSelectedSlot]=slots[i];slots[i]=a;binderSelectedSlot=null;binderSave();binderRender();return;
+ }
+ if(slots[i]){binderSelectedSlot=i;binderRender();return;}
+ binderPickerTarget=i;binderOpenPicker();
+}
+function binderOpenPicker(){
+ $("binderPickerTitle").textContent=`ポケット${binderPickerTarget+1}に入れるカード`;
+ $("binderSearch").value="";binderRenderPicker();$("binderPicker").classList.add("open");
+}
+function binderRenderPicker(){
+ const q=norm($("binderSearch").value),host=$("binderCardResults");host.innerHTML="";
+ const list=cards.filter(c=>(!q||norm(c.code+" "+c.name+" "+c.version).includes(q))).slice(0,250);
+ list.forEach(c=>{
+  const b=document.createElement("button");b.type="button";b.className="binder-result";
+  const strong=document.createElement("strong");strong.textContent=c.code;b.appendChild(strong);
+  const small=document.createElement("small");small.textContent=c.name+(c.version?" / "+c.version:"");b.appendChild(small);
+  b.addEventListener("click",()=>{
+   const slots=binderSlots();slots[binderPickerTarget]=c.code;binderPickerTarget=null;
+   $("binderPicker").classList.remove("open");binderSave();binderRender();
+  });host.appendChild(b);
+ });
+ if(!list.length){const p=document.createElement("p");p.textContent="該当するカードがありません。";host.appendChild(p);}
+}
+function binderChangePage(delta){
+ const f=binderFile(),next=binderPageIndex+delta;
+ if(next<0||next>=f.pages.length)return;
+ binderPageIndex=next;binderSelectedSlot=null;binderRender();
+}
+function binderAutoPlace(){
+ const f=binderFile();
+ if(!confirm("このファイルの収納内容を、所持カードのJA・カード番号順で作り直します。既存の配置は置き換わります。よろしいですか？"))return;
+ const owned=cards.filter(c=>{
+  const v=counts.get(norm(c.code))||{n:0,f:0};
+  return (Number(v.n||0)+Number(v.f||0))>0;
+ }).sort((a,b)=>{
+  const aa=String(a.code).toLowerCase().match(/^ja(\d+)[-_](\d+)/),bb=String(b.code).toLowerCase().match(/^ja(\d+)[-_](\d+)/);
+  if(aa&&bb)return Number(aa[1])-Number(bb[1])||Number(aa[2])-Number(bb[2]);
+  return String(a.code).localeCompare(String(b.code),"ja",{numeric:true});
+ }).map(c=>c.code);
+ const pageCount=Math.max(1,Math.ceil(owned.length/18));
+ f.pages=Array.from({length:pageCount},(_,i)=>({front:owned.slice(i*18,i*18+9).concat(Array(9).fill(null)).slice(0,9),back:owned.slice(i*18+9,i*18+18).concat(Array(9).fill(null)).slice(0,9)}));
+ binderPageIndex=0;binderFace="front";binderSelectedSlot=null;binderSave();binderRender();
+}
+$("binderOpenButton").addEventListener("click",()=>{$("binderScreen").classList.add("open");document.body.style.overflow="hidden";binderLoad();binderRenderFiles();binderRender();});
+$("binderCloseButton").addEventListener("click",()=>{$("binderScreen").classList.remove("open");$("binderPicker").classList.remove("open");document.body.style.overflow="";});
+$("binderFileSelect").addEventListener("change",()=>{binderPageIndex=0;binderSelectedSlot=null;binderRender();});
+$("binderRenameButton").addEventListener("click",()=>{const f=binderFile(),name=prompt("ファイル名を入力してください",f.name);if(name&&name.trim()){f.name=name.trim();binderSave();binderRenderFiles();binderRender();}});
+$("binderAddFileButton").addEventListener("click",()=>{const id=String(Date.now());binderState.files.push({id,name:"ファイル"+(binderState.files.length+1),pages:[{front:Array(9).fill(null),back:Array(9).fill(null)}]});binderSave();binderRenderFiles();$("binderFileSelect").value=id;binderPageIndex=0;binderRender();});
+$("binderAddPageButton").addEventListener("click",()=>{binderFile().pages.push({front:Array(9).fill(null),back:Array(9).fill(null)});binderPageIndex=binderFile().pages.length-1;binderSave();binderRender();});
+$("binderClearPageButton").addEventListener("click",()=>{if(!confirm("現在の面の9ポケットをすべて空にしますか？"))return;binderSlots().fill(null);binderSelectedSlot=null;binderSave();binderRender();});
+$("binderFrontButton").addEventListener("click",()=>{binderFace="front";binderSelectedSlot=null;binderRender();});
+$("binderBackButton").addEventListener("click",()=>{binderFace="back";binderSelectedSlot=null;binderRender();});
+$("binderPrevButton").addEventListener("click",()=>binderChangePage(-1));$("binderNextButton").addEventListener("click",()=>binderChangePage(1));
+$("binderPrevBottom").addEventListener("click",()=>binderChangePage(-1));$("binderNextBottom").addEventListener("click",()=>binderChangePage(1));
+$("binderPickerClose").addEventListener("click",()=>{$("binderPicker").classList.remove("open");binderPickerTarget=null;});
+$("binderSearch").addEventListener("input",binderRenderPicker);
+
 function escapePrint(value){return String(value??"").replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));}
 function buildPrintTable(){
  const wrap=$("printTableWrap");
