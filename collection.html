@@ -1024,7 +1024,13 @@ function binderRender(){
  const f=binderFile(),pages=binderPages(),page=pages[binderPageIndex];
  function renderFace(face,host){
   const slots=page[face];host.innerHTML="";
-  slots.forEach((code,i)=>{
+  slots.forEach((storedCode,i)=>{
+   let code=storedCode;
+   // 以前の配置データに残っている別モードのカードは、この画面には表示しない。
+   if(code && !String(code).startsWith("__COVER__")){
+    const storedCard=binderCard(code);
+    if(storedCard && (binderMode==="high" ? !binderIsHigh(storedCard) : binderIsHigh(storedCard))) code=null;
+   }
    const cell=document.createElement("button");cell.type="button";cell.className="binder-slot"+(code?"":" empty")+(binderFace===face&&binderSelectedSlot===i?" selected":"");
    cell.dataset.slot=String(i);cell.dataset.face=face;
    const idx=document.createElement("span");idx.className="slot-index";idx.textContent=String(i+1);cell.appendChild(idx);
@@ -1061,7 +1067,12 @@ function binderTapSlot(i){
   if(binderSelectedSlot===i){binderSelectedSlot=null;binderRender();return;}
   const a=slots[binderSelectedSlot];slots[binderSelectedSlot]=slots[i];slots[i]=a;binderSelectedSlot=null;binderSave();binderRender();return;
  }
- if(slots[i]){binderSelectedSlot=i;binderRender();return;}
+ if(slots[i]){
+  const existing=binderCard(slots[i]);
+  if(existing && (binderMode==="high" ? !binderIsHigh(existing) : binderIsHigh(existing))){
+   slots[i]=null;binderSave();
+  }else{binderSelectedSlot=i;binderRender();return;}
+ }
  binderPickerTarget=i;binderOpenPicker();
 }
 function binderOpenPicker(){
