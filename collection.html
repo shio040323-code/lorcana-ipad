@@ -390,15 +390,18 @@ async function loadCards() {
  }
  const source = Array.isArray(d) ? d : (Array.isArray(d.cards) ? d.cards : []);
  if (!source.length) throw new Error("cardMaster.json にカードデータがありません。");
- // カードマスタのカード番号・カード名をそのまま利用（画像は読み込みません）
- cards = source.filter(c => c && c.code && String(c.rarity || "").trim() !== "プロモーションカード").map(c => ({
+ // 収納シミュレーション用はプロモーションカードを含む全カードを保持する。
+ const allMasterCards = source.filter(c => c && c.code).map(c => ({
    code: String(c.code).trim(),
    name: String(c.name || ""),
    version: String(c.version || ""),
    rarity: String(c.rarity || ""),
-    image: String(c.image || c.card_file || "").trim(), colors: c.colors, color: c.color, color1: c.color1, color2: c.color2, ink: c.ink, ink1: c.ink1, ink2: c.ink2
+   image: String(c.image || c.card_file || "").trim(), colors: c.colors, color: c.color, color1: c.color1, color2: c.color2, ink: c.ink, ink1: c.ink1, ink2: c.ink2
  }));
- cards.sort((a,b)=>String(a.code).localeCompare(String(b.code), "ja", {numeric:true}));
+ allMasterCards.sort((a,b)=>String(a.code).localeCompare(String(b.code), "ja", {numeric:true}));
+ binderCards = allMasterCards;
+ // 通常のコレクション表は従来どおりプロモーションカードを除外する。
+ cards = allMasterCards.filter(c => c.rarity.trim() !== "プロモーションカード");
  const sets=[...new Set(cards.map(c=>ja(c.code)).filter(Boolean))].sort((a,b)=>Number(a.slice(2))-Number(b.slice(2)));
  const select=$("set");
  select.querySelectorAll("option:not(:first-child)").forEach(o=>o.remove());
@@ -959,6 +962,7 @@ $("logout").addEventListener("click",async()=>{
 // ===== 9ポケット収納シミュレーション =====
 // 収納データはコレクション枚数データとは分離して端末内に保存する。
 const BINDER_STORAGE_KEY = "lorcana_binder_layout_v1";
+let binderCards = [];
 let binderState = {files:[{id:"1",name:"ファイル1",pages:[{front:Array(9).fill(null),back:Array(9).fill(null)}]}]};
 let binderFace = "front", binderSet = "all", binderPageIndex = 0, binderSelectedSlot = null, binderPickerTarget = null, binderDragFrom = null;
 function binderLoad(){
@@ -987,12 +991,12 @@ function binderPages(){
  return f.layouts[binderSet];
 }
 function binderSlots(){return binderPages()[binderPageIndex][binderFace];}
-function binderCard(code){return cards.find(c=>norm(c.code)===norm(code));}
+function binderCard(code){return binderCards.find(c=>norm(c.code)===norm(code));}
 function binderSetFromCode(code){const m=String(code||"").match(/^ja0*(\d+)[-_]/i);return m?"ja"+Number(m[1]):"other";}
 function binderSetLabel(set){return set==="all"?"すべての弾":set==="other"?"その他":"JA"+String(Number(set.slice(2))).padStart(2,"0");}
 function binderRenderSets(){
  const sel=$("binderSetSelect"),current=binderSet;
- const sets=[...new Set(cards.map(c=>binderSetFromCode(c.code)))].filter(x=>x!=="other").sort((a,b)=>Number(a.slice(2))-Number(b.slice(2)));
+ const sets=[...new Set(binderCards.map(c=>binderSetFromCode(c.code)))].filter(x=>x!=="other").sort((a,b)=>Number(a.slice(2))-Number(b.slice(2)));
  sel.innerHTML="";
  [["all","すべての弾"],...sets.map(x=>[x,binderSetLabel(x)])].forEach(([value,label])=>{const o=document.createElement("option");o.value=value;o.textContent=label;sel.appendChild(o);});
  sel.value=["all",...sets].includes(current)?current:"all";
@@ -1055,7 +1059,7 @@ function binderOpenPicker(){
 }
 function binderRenderPicker(){
  const q=norm($("binderSearch").value),host=$("binderCardResults");host.innerHTML="";
- const list=cards.filter(c=>(binderSet==="all"||binderSetFromCode(c.code)===binderSet)&&(!q||norm(c.code+" "+c.name+" "+c.version).includes(q))).slice(0,250);
+ const list=binderCards.filter(c=>(binderSet==="all"||binderSetFromCode(c.code)===binderSet)&&(!q||norm(c.code+" "+c.name+" "+c.version).includes(q))).slice(0,250);
  list.forEach(c=>{
   const b=document.createElement("button");b.type="button";b.className="binder-result";
   if(c.image){
@@ -1080,7 +1084,7 @@ function binderChangePage(delta){
 function binderAutoPlace(){
  const f=binderFile();
  if(!confirm(`${binderSetLabel(binderSet)}の収納内容を、所持・未所持を含む全カードのカード番号順で作り直します。未所持カードは暗く表示します。この弾の既存配置は置き換わります。よろしいですか？`))return;
- const allCards=cards.filter(c=>{
+ const allCards=binderCards.filter(c=>{
   if(binderSet!=="all"&&binderSetFromCode(c.code)!==binderSet)return false;
   return true;
  }).sort((a,b)=>{
