@@ -113,6 +113,7 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
 .binder-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .binder-title h2{font-size:18px;margin:0}
 .binder-controls{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.binder-mode-switch{display:inline-flex;gap:5px;align-items:center}.binder-mode-switch button{min-height:38px;padding:8px 13px;font-weight:800}.binder-mode-switch button:not(.primary){background:#26324f;border-color:#687797;color:#e8efff}
 .binder-controls button,.binder-controls select,.binder-controls input{font-size:14px;padding:8px;min-height:38px}
 .binder-summary{font-size:12px;color:#c4cce0;margin-top:7px}
 .binder-page-wrap{max-width:760px;margin:12px auto 20px}
@@ -206,7 +207,7 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
   <div class="binder-title"><h2>9ポケット収納シミュレーション</h2><button id="binderCloseButton" type="button">閉じる</button></div>
   <div class="binder-controls">
    <select id="binderFileSelect" aria-label="ファイル選択"><option value="1">ファイル1</option></select>
-   <select id="binderModeSelect" aria-label="収納画面"><option value="normal">通常カード</option><option value="high">高レア専用</option></select>
+   <div class="binder-mode-switch" role="group" aria-label="収納画面"><button type="button" id="binderNormalModeButton" class="primary" aria-pressed="true">通常カード</button><button type="button" id="binderHighModeButton" aria-pressed="false">高レア専用</button></div>
    <select id="binderSetSelect" aria-label="弾を選択"><option value="all">すべての弾</option></select>
    <button id="binderRenameButton" type="button">名前変更</button>
    <button id="binderAddFileButton" type="button">＋ファイル</button>
@@ -1018,6 +1019,8 @@ function binderRenderFiles(){
  binderPageIndex=Math.min(binderPageIndex,binderPages().length-1);
 }
 function binderRender(){
+ const normalModeButton=$("binderNormalModeButton"),highModeButton=$("binderHighModeButton");
+ if(normalModeButton&&highModeButton){normalModeButton.classList.toggle("primary",binderMode==="normal");highModeButton.classList.toggle("primary",binderMode==="high");normalModeButton.setAttribute("aria-pressed",String(binderMode==="normal"));highModeButton.setAttribute("aria-pressed",String(binderMode==="high"));}
  const f=binderFile(),pages=binderPages(),page=pages[binderPageIndex];
  function renderFace(face,host){
   const slots=page[face];host.innerHTML="";
@@ -1115,7 +1118,8 @@ $("binderOpenButton").addEventListener("click",()=>{$("binderScreen").classList.
 $("binderCloseButton").addEventListener("click",()=>{$("binderScreen").classList.remove("open");$("binderPicker").classList.remove("open");document.body.style.overflow="";});
 $("binderFileSelect").addEventListener("change",()=>{binderPageIndex=0;binderSelectedSlot=null;binderRender();});
 $("binderSetSelect").addEventListener("change",()=>{binderSet=$("binderSetSelect").value;binderPageIndex=0;binderSelectedSlot=null;binderRender();});
-$("binderModeSelect").addEventListener("change",()=>{binderMode=$("binderModeSelect").value;binderPageIndex=0;binderSelectedSlot=null;binderRender();});
+$("binderNormalModeButton").addEventListener("click",()=>{binderMode="normal";binderPageIndex=0;binderSelectedSlot=null;binderRender();});
+$("binderHighModeButton").addEventListener("click",()=>{binderMode="high";binderPageIndex=0;binderSelectedSlot=null;binderRender();});
 $("binderAutoButton").addEventListener("click",binderAutoPlace);
 $("binderRenameButton").addEventListener("click",()=>{const f=binderFile(),name=prompt("ファイル名を入力してください",f.name);if(name&&name.trim()){f.name=name.trim();binderSave();binderRenderFiles();binderRender();}});
 $("binderAddFileButton").addEventListener("click",()=>{const id=String(Date.now());binderState.files.push({id,name:"ファイル"+(binderState.files.length+1),layouts:{all:[{front:Array(9).fill(null),back:Array(9).fill(null)}]}});binderSave();binderRenderFiles();$("binderFileSelect").value=id;binderPageIndex=0;binderRender();});
