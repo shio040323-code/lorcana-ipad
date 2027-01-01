@@ -129,6 +129,7 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
 .binder-slot .slot-index{position:absolute;top:3px;left:4px;font-size:10px;color:#aab4ca}
 .binder-slot .slot-code{font-size:clamp(10px,2.5vw,15px);font-weight:900;overflow-wrap:anywhere;color:#fff}
 .binder-slot .slot-card-image{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
+.binder-slot.not-owned .slot-card-image{filter:brightness(.68)}
 .binder-slot .slot-cover-image{object-fit:cover;background:#080b18}
 .binder-slot .slot-card-overlay{position:absolute;left:0;right:0;bottom:0;padding:16px 3px 4px;background:linear-gradient(transparent,#000d);z-index:1}
 .binder-slot .slot-card-overlay .slot-code{font-size:clamp(9px,2.1vw,13px);text-shadow:0 1px 3px #000}
@@ -1014,6 +1015,7 @@ function binderRender(){
    const idx=document.createElement("span");idx.className="slot-index";idx.textContent=String(i+1);cell.appendChild(idx);
    if(code){
     const isCover=String(code).startsWith("__COVER__");
+    if(!isCover){const owned=counts.get(norm(String(code)))||{n:0,f:0};if(Number(owned.n||0)+Number(owned.f||0)<1)cell.classList.add("not-owned");}
     if(isCover){
      const setCode=String(code).slice("__COVER__".length),img=document.createElement("img");img.className="slot-card-image slot-cover-image";img.loading="lazy";img.alt=setCode.toUpperCase()+" 表紙";const coverName="JA"+String(Number(setCode.replace(/^ja/i,""))).padStart(2,"0");img.src=new URL("./covers/"+coverName+".webp",document.baseURI).href;
      img.onerror=()=>{img.remove();const fallback=document.createElement("span");fallback.className="slot-code";fallback.textContent=setCode.toUpperCase()+" 表紙画像なし";cell.appendChild(fallback);};cell.appendChild(img);
@@ -1077,19 +1079,18 @@ function binderChangePage(delta){
 }
 function binderAutoPlace(){
  const f=binderFile();
- if(!confirm(`${binderSetLabel(binderSet)}の収納内容を、所持カードのカード番号順で作り直します。この弾の既存配置は置き換わります。よろしいですか？`))return;
- const owned=cards.filter(c=>{
+ if(!confirm(`${binderSetLabel(binderSet)}の収納内容を、所持・未所持を含む全カードのカード番号順で作り直します。未所持カードは暗く表示します。この弾の既存配置は置き換わります。よろしいですか？`))return;
+ const allCards=cards.filter(c=>{
   if(binderSet!=="all"&&binderSetFromCode(c.code)!==binderSet)return false;
-  const v=counts.get(norm(c.code))||{n:0,f:0};
-  return (Number(v.n||0)+Number(v.f||0))>0;
+  return true;
  }).sort((a,b)=>{
-  const aa=String(a.code).toLowerCase().match(/^ja(\\d+)[-_](\\d+)/),bb=String(b.code).toLowerCase().match(/^ja(\\d+)[-_](\\d+)/);
+  const aa=String(a.code).toLowerCase().match(/^ja(\d+)[-_](\d+)/),bb=String(b.code).toLowerCase().match(/^ja(\d+)[-_](\d+)/);
   if(aa&&bb)return Number(aa[1])-Number(bb[1])||Number(aa[2])-Number(bb[2]);
   return String(a.code).localeCompare(String(b.code),"ja",{numeric:true});
  });
- // 各弾の先頭にタイトルカード用の空きポケットを1つ確保
+ // 各弾の先頭にタイトルカード用の表紙ポケットを1つ確保
  const sequence=[];let previousSet=null;
- for(const c of owned){const set=binderSetFromCode(c.code);if(set!==previousSet){sequence.push("__COVER__"+set);previousSet=set;}sequence.push(c.code);}
+ for(const c of allCards){const set=binderSetFromCode(c.code);if(set!==previousSet){sequence.push("__COVER__"+set);previousSet=set;}sequence.push(c.code);}
  const pageCount=Math.max(1,Math.ceil(sequence.length/18));
  if(!f.layouts||typeof f.layouts!=="object")f.layouts={};
  f.layouts[binderSet]=Array.from({length:pageCount},(_,i)=>{
