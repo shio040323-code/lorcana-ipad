@@ -189,9 +189,10 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
   <div class="binder-title"><h2>9ポケット収納シミュレーション</h2><button id="binderCloseButton" type="button">閉じる</button></div>
   <div class="binder-controls">
    <select id="binderFileSelect" aria-label="ファイル選択"><option value="1">ファイル1</option></select>
+   <select id="binderSetSelect" aria-label="弾を選択"><option value="all">すべての弾</option></select>
    <button id="binderRenameButton" type="button">名前変更</button>
    <button id="binderAddFileButton" type="button">＋ファイル</button>
-   <button id="binderAutoButton" type="button" class="primary">所持カードを自動配置</button>
+   <button id="binderAutoButton" type="button" class="primary">選択した弾の所持カードを自動配置</button>
    <button id="binderAddPageButton" type="button">＋リフィル</button>
    <button id="binderClearPageButton" type="button">この面をクリア</button>
   </div>
@@ -941,7 +942,7 @@ $("logout").addEventListener("click",async()=>{
 // 収納データはコレクション枚数データとは分離して端末内に保存する。
 const BINDER_STORAGE_KEY = "lorcana_binder_layout_v1";
 let binderState = {files:[{id:"1",name:"ファイル1",pages:[{front:Array(9).fill(null),back:Array(9).fill(null)}]}]};
-let binderFace = "front", binderPageIndex = 0, binderSelectedSlot = null, binderPickerTarget = null, binderDragFrom = null;
+let binderFace = "front", binderSet = "all", binderPageIndex = 0, binderSelectedSlot = null, binderPickerTarget = null, binderDragFrom = null;
 function binderLoad(){
  try{
   const raw=localStorage.getItem(BINDER_STORAGE_KEY);
@@ -957,17 +958,37 @@ function binderSave(){
  catch(e){$("binderSummary").textContent="保存できません。端末の空き容量を確認してください。";}
 }
 function binderFile(){return binderState.files.find(f=>f.id===$("binderFileSelect").value)||binderState.files[0];}
-function binderSlots(){const f=binderFile();return f.pages[binderPageIndex][binderFace];}
+function binderPages(){
+ const f=binderFile();
+ if(!f.layouts||typeof f.layouts!=="object"){
+  f.layouts={all:Array.isArray(f.pages)&&f.pages.length?f.pages:[{front:Array(9).fill(null),back:Array(9).fill(null)}]};
+  delete f.pages;
+ }
+ if(!Array.isArray(f.layouts[binderSet])||!f.layouts[binderSet].length)f.layouts[binderSet]=[{front:Array(9).fill(null),back:Array(9).fill(null)}];
+ f.layouts[binderSet].forEach(p=>{if(!Array.isArray(p.front))p.front=Array(9).fill(null);if(!Array.isArray(p.back))p.back=Array(9).fill(null);p.front.length=9;p.back.length=9;});
+ return f.layouts[binderSet];
+}
+function binderSlots(){return binderPages()[binderPageIndex][binderFace];}
 function binderCard(code){return cards.find(c=>norm(c.code)===norm(code));}
+function binderSetFromCode(code){const m=String(code||"").match(/^ja0*(\d+)[-_]/i);return m?"ja"+Number(m[1]):"other";}
+function binderSetLabel(set){return set==="all"?"すべての弾":set==="other"?"その他":"JA"+String(Number(set.slice(2))).padStart(2,"0");}
+function binderRenderSets(){
+ const sel=$("binderSetSelect"),current=binderSet;
+ const sets=[...new Set(cards.map(c=>binderSetFromCode(c.code)))].filter(x=>x!=="other").sort((a,b)=>Number(a.slice(2))-Number(b.slice(2)));
+ sel.innerHTML="";
+ [["all","すべての弾"],...sets.map(x=>[x,binderSetLabel(x)])].forEach(([value,label])=>{const o=document.createElement("option");o.value=value;o.textContent=label;sel.appendChild(o);});
+ sel.value=["all",...sets].includes(current)?current:"all";
+ binderSet=sel.value;
+}
 function binderRenderFiles(){
  const sel=$("binderFileSelect"),current=sel.value;
  sel.innerHTML="";
  binderState.files.forEach(f=>{const o=document.createElement("option");o.value=f.id;o.textContent=f.name;sel.appendChild(o);});
  if(binderState.files.some(f=>f.id===current))sel.value=current;
- binderPageIndex=Math.min(binderPageIndex,binderFile().pages.length-1);
+ binderPageIndex=Math.min(binderPageIndex,binderPages().length-1);
 }
 function binderRender(){
- const f=binderFile(),slots=binderSlots(),host=$("binderPage");
+ const f=binderFile(),pages=binderPages(),slots=binderSlots(),host=$("binderPage");
  host.innerHTML="";
  slots.forEach((code,i)=>{
   const cell=document.createElement("button");cell.type="button";cell.className="binder-slot"+(code?"":" empty")+(binderSelectedSlot===i?" selected":"");
@@ -989,15 +1010,15 @@ function binderRender(){
   host.appendChild(cell);
  });
  const faceName=binderFace==="front"?"表面":"裏面";
- $("binderPageLabel").textContent=`${f.name} / リフィル${binderPageIndex+1} / ${faceName}`;
- $("binderPageInfo").textContent=`${binderPageIndex+1} / ${f.pages.length}枚`;
- $("binderPageBottom").textContent=`${binderPageIndex+1} / ${f.pages.length}`;
+ $("binderPageLabel").textContent=`${f.name} / ${binderSetLabel(binderSet)} / リフィル${binderPageIndex+1} / ${faceName}`;
+ $("binderPageInfo").textContent=`${binderPageIndex+1} / ${pages.length}枚`;
+ $("binderPageBottom").textContent=`${binderPageIndex+1} / ${pages.length}`;
  $("binderFrontButton").classList.toggle("primary",binderFace==="front");
  $("binderBackButton").classList.toggle("primary",binderFace==="back");
- const total= f.pages.reduce((n,p)=>n+p.front.filter(Boolean).length+p.back.filter(Boolean).length,0);
- $("binderSummary").textContent=`収納済み ${total}枚（このファイル全体・表裏合計）／ 1リフィル18ポケット`;
+ const total= pages.reduce((n,p)=>n+p.front.filter(Boolean).length+p.back.filter(Boolean).length,0);
+ $("binderSummary").textContent=`収納済み ${total}枚（${binderSetLabel(binderSet)}・表裏合計）／ 1リフィル18ポケット`;
  $("binderPrevButton").disabled=$("binderPrevBottom").disabled=binderPageIndex<=0;
- $("binderNextButton").disabled=$("binderNextBottom").disabled=binderPageIndex>=f.pages.length-1;
+ $("binderNextButton").disabled=$("binderNextBottom").disabled=binderPageIndex>=pages.length-1;
 }
 function binderTapSlot(i){
  const slots=binderSlots();
@@ -1014,7 +1035,7 @@ function binderOpenPicker(){
 }
 function binderRenderPicker(){
  const q=norm($("binderSearch").value),host=$("binderCardResults");host.innerHTML="";
- const list=cards.filter(c=>(!q||norm(c.code+" "+c.name+" "+c.version).includes(q))).slice(0,250);
+ const list=cards.filter(c=>(binderSet==="all"||binderSetFromCode(c.code)===binderSet)&&(!q||norm(c.code+" "+c.name+" "+c.version).includes(q))).slice(0,250);
  list.forEach(c=>{
   const b=document.createElement("button");b.type="button";b.className="binder-result";
   const strong=document.createElement("strong");strong.textContent=c.code;b.appendChild(strong);
@@ -1027,14 +1048,15 @@ function binderRenderPicker(){
  if(!list.length){const p=document.createElement("p");p.textContent="該当するカードがありません。";host.appendChild(p);}
 }
 function binderChangePage(delta){
- const f=binderFile(),next=binderPageIndex+delta;
- if(next<0||next>=f.pages.length)return;
+ const pages=binderPages(),next=binderPageIndex+delta;
+ if(next<0||next>=pages.length)return;
  binderPageIndex=next;binderSelectedSlot=null;binderRender();
 }
 function binderAutoPlace(){
  const f=binderFile();
- if(!confirm("このファイルの収納内容を、所持カードのJA・カード番号順で作り直します。既存の配置は置き換わります。よろしいですか？"))return;
+ if(!confirm(`${binderSetLabel(binderSet)}の収納内容を、所持カードのカード番号順で作り直します。この弾の既存配置は置き換わります。よろしいですか？`))return;
  const owned=cards.filter(c=>{
+  if(binderSet!=="all"&&binderSetFromCode(c.code)!==binderSet)return false;
   const v=counts.get(norm(c.code))||{n:0,f:0};
   return (Number(v.n||0)+Number(v.f||0))>0;
  }).sort((a,b)=>{
@@ -1043,15 +1065,17 @@ function binderAutoPlace(){
   return String(a.code).localeCompare(String(b.code),"ja",{numeric:true});
  }).map(c=>c.code);
  const pageCount=Math.max(1,Math.ceil(owned.length/18));
- f.pages=Array.from({length:pageCount},(_,i)=>({front:owned.slice(i*18,i*18+9).concat(Array(9).fill(null)).slice(0,9),back:owned.slice(i*18+9,i*18+18).concat(Array(9).fill(null)).slice(0,9)}));
+ if(!f.layouts||typeof f.layouts!=="object")f.layouts={};
+ f.layouts[binderSet]=Array.from({length:pageCount},(_,i)=>({front:owned.slice(i*18,i*18+9).concat(Array(9).fill(null)).slice(0,9),back:owned.slice(i*18+9,i*18+18).concat(Array(9).fill(null)).slice(0,9)}));
  binderPageIndex=0;binderFace="front";binderSelectedSlot=null;binderSave();binderRender();
 }
-$("binderOpenButton").addEventListener("click",()=>{$("binderScreen").classList.add("open");document.body.style.overflow="hidden";binderLoad();binderRenderFiles();binderRender();});
+$("binderOpenButton").addEventListener("click",()=>{$("binderScreen").classList.add("open");document.body.style.overflow="hidden";binderLoad();binderRenderSets();binderRenderFiles();binderRender();});
 $("binderCloseButton").addEventListener("click",()=>{$("binderScreen").classList.remove("open");$("binderPicker").classList.remove("open");document.body.style.overflow="";});
 $("binderFileSelect").addEventListener("change",()=>{binderPageIndex=0;binderSelectedSlot=null;binderRender();});
+$("binderSetSelect").addEventListener("change",()=>{binderSet=$("binderSetSelect").value;binderPageIndex=0;binderSelectedSlot=null;binderRender();});
 $("binderRenameButton").addEventListener("click",()=>{const f=binderFile(),name=prompt("ファイル名を入力してください",f.name);if(name&&name.trim()){f.name=name.trim();binderSave();binderRenderFiles();binderRender();}});
-$("binderAddFileButton").addEventListener("click",()=>{const id=String(Date.now());binderState.files.push({id,name:"ファイル"+(binderState.files.length+1),pages:[{front:Array(9).fill(null),back:Array(9).fill(null)}]});binderSave();binderRenderFiles();$("binderFileSelect").value=id;binderPageIndex=0;binderRender();});
-$("binderAddPageButton").addEventListener("click",()=>{binderFile().pages.push({front:Array(9).fill(null),back:Array(9).fill(null)});binderPageIndex=binderFile().pages.length-1;binderSave();binderRender();});
+$("binderAddFileButton").addEventListener("click",()=>{const id=String(Date.now());binderState.files.push({id,name:"ファイル"+(binderState.files.length+1),layouts:{all:[{front:Array(9).fill(null),back:Array(9).fill(null)}]}});binderSave();binderRenderFiles();$("binderFileSelect").value=id;binderPageIndex=0;binderRender();});
+$("binderAddPageButton").addEventListener("click",()=>{const pages=binderPages();pages.push({front:Array(9).fill(null),back:Array(9).fill(null)});binderPageIndex=pages.length-1;binderSave();binderRender();});
 $("binderClearPageButton").addEventListener("click",()=>{if(!confirm("現在の面の9ポケットをすべて空にしますか？"))return;binderSlots().fill(null);binderSelectedSlot=null;binderSave();binderRender();});
 $("binderFrontButton").addEventListener("click",()=>{binderFace="front";binderSelectedSlot=null;binderRender();});
 $("binderBackButton").addEventListener("click",()=>{binderFace="back";binderSelectedSlot=null;binderRender();});
