@@ -206,6 +206,7 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
   <div class="binder-title"><h2>9ポケット収納シミュレーション</h2><button id="binderCloseButton" type="button">閉じる</button></div>
   <div class="binder-controls">
    <select id="binderFileSelect" aria-label="ファイル選択"><option value="1">ファイル1</option></select>
+   <select id="binderModeSelect" aria-label="収納画面"><option value="normal">通常カード</option><option value="high">高レア専用</option></select>
    <select id="binderSetSelect" aria-label="弾を選択"><option value="all">すべての弾</option></select>
    <button id="binderRenameButton" type="button">名前変更</button>
    <button id="binderAddFileButton" type="button">＋ファイル</button>
@@ -964,7 +965,10 @@ $("logout").addEventListener("click",async()=>{
 const BINDER_STORAGE_KEY = "lorcana_binder_layout_v1";
 let binderCards = [];
 let binderState = {files:[{id:"1",name:"ファイル1",pages:[{front:Array(9).fill(null),back:Array(9).fill(null)}]}]};
-let binderFace = "front", binderSet = "all", binderPageIndex = 0, binderSelectedSlot = null, binderPickerTarget = null, binderDragFrom = null;
+let binderFace = "front", binderSet = "all", binderMode = "normal", binderPageIndex = 0, binderSelectedSlot = null, binderPickerTarget = null, binderDragFrom = null;
+const BINDER_HIGH_RARITIES = new Set(["エピック","エンチャンテッド","アイコニック"]);
+function binderIsHigh(c){return BINDER_HIGH_RARITIES.has(String(c?.rarity||"").trim());}
+function binderLayoutKey(){return binderMode+":"+binderSet;}
 function binderLoad(){
  try{
   const raw=localStorage.getItem(BINDER_STORAGE_KEY);
@@ -986,9 +990,13 @@ function binderPages(){
   f.layouts={all:Array.isArray(f.pages)&&f.pages.length?f.pages:[{front:Array(9).fill(null),back:Array(9).fill(null)}]};
   delete f.pages;
  }
- if(!Array.isArray(f.layouts[binderSet])||!f.layouts[binderSet].length)f.layouts[binderSet]=[{front:Array(9).fill(null),back:Array(9).fill(null)}];
- f.layouts[binderSet].forEach(p=>{if(!Array.isArray(p.front))p.front=Array(9).fill(null);if(!Array.isArray(p.back))p.back=Array(9).fill(null);p.front.length=9;p.back.length=9;});
- return f.layouts[binderSet];
+ const key=binderLayoutKey();
+ if(!Array.isArray(f.layouts[key])||!f.layouts[key].length){
+  if(binderMode==="normal"&&Array.isArray(f.layouts[binderSet])&&f.layouts[binderSet].length){f.layouts[key]=f.layouts[binderSet];delete f.layouts[binderSet];}
+  else f.layouts[key]=[{front:Array(9).fill(null),back:Array(9).fill(null)}];
+ }
+ f.layouts[key].forEach(p=>{if(!Array.isArray(p.front))p.front=Array(9).fill(null);if(!Array.isArray(p.back))p.back=Array(9).fill(null);p.front.length=9;p.back.length=9;});
+ return f.layouts[key];
 }
 function binderSlots(){return binderPages()[binderPageIndex][binderFace];}
 function binderCard(code){return binderCards.find(c=>norm(c.code)===norm(code));}
@@ -1037,11 +1045,11 @@ function binderRender(){
   });
  }
  renderFace("front",$("binderPageFront"));renderFace("back",$("binderPageBack"));
- $("binderPageLabel").textContent=`${f.name} / ${binderSetLabel(binderSet)} / リフィル${binderPageIndex+1}`;
+ $("binderPageLabel").textContent=`${f.name} / ${binderMode==="high"?"高レア専用":"通常カード"} / ${binderSetLabel(binderSet)} / リフィル${binderPageIndex+1}`;
  $("binderPageInfo").textContent=`${binderPageIndex+1} / ${pages.length}枚`;
  $("binderPageBottom").textContent=`${binderPageIndex+1} / ${pages.length}`;
  const total=pages.reduce((n,p)=>n+p.front.filter(x=>x&&!String(x).startsWith("__COVER__")).length+p.back.filter(x=>x&&!String(x).startsWith("__COVER__")).length,0);
- $("binderSummary").textContent=`収納済み ${total}枚（${binderSetLabel(binderSet)}・表裏合計）／ 1リフィル18ポケット`;
+ $("binderSummary").textContent=`収納済み ${total}枚（${binderMode==="high"?"高レア":"通常カード"}・${binderSetLabel(binderSet)}・表裏合計）／ 1リフィル18ポケット`;
  $("binderPrevButton").disabled=$("binderPrevBottom").disabled=binderPageIndex<=0;$("binderNextButton").disabled=$("binderNextBottom").disabled=binderPageIndex>=pages.length-1;
 }
 function binderTapSlot(i){
@@ -1059,7 +1067,7 @@ function binderOpenPicker(){
 }
 function binderRenderPicker(){
  const q=norm($("binderSearch").value),host=$("binderCardResults");host.innerHTML="";
- const list=binderCards.filter(c=>(binderSet==="all"||binderSetFromCode(c.code)===binderSet)&&(!q||norm(c.code+" "+c.name+" "+c.version).includes(q))).slice(0,250);
+ const list=binderCards.filter(c=>(binderMode==="high"?binderIsHigh(c):!binderIsHigh(c))&&(binderSet==="all"||binderSetFromCode(c.code)===binderSet)&&(!q||norm(c.code+" "+c.name+" "+c.version).includes(q))).slice(0,250);
  list.forEach(c=>{
   const b=document.createElement("button");b.type="button";b.className="binder-result";
   if(c.image){
@@ -1083,10 +1091,10 @@ function binderChangePage(delta){
 }
 function binderAutoPlace(){
  const f=binderFile();
- if(!confirm(`${binderSetLabel(binderSet)}の収納内容を、所持・未所持を含む全カードのカード番号順で作り直します。未所持カードは暗く表示します。この弾の既存配置は置き換わります。よろしいですか？`))return;
+ if(!confirm(`${binderMode==="high"?"高レア専用":"通常カード"}・${binderSetLabel(binderSet)}の収納内容を、対象カードのカード番号順で作り直します。未所持カードは暗く表示します。この弾の既存配置は置き換わります。よろしいですか？`))return;
  const allCards=binderCards.filter(c=>{
   if(binderSet!=="all"&&binderSetFromCode(c.code)!==binderSet)return false;
-  return true;
+  return binderMode==="high"?binderIsHigh(c):!binderIsHigh(c);
  }).sort((a,b)=>{
   const aa=String(a.code).toLowerCase().match(/^ja(\d+)[-_](\d+)/),bb=String(b.code).toLowerCase().match(/^ja(\d+)[-_](\d+)/);
   if(aa&&bb)return Number(aa[1])-Number(bb[1])||Number(aa[2])-Number(bb[2]);
@@ -1097,7 +1105,7 @@ function binderAutoPlace(){
  for(const c of allCards){const set=binderSetFromCode(c.code);if(set!==previousSet){sequence.push("__COVER__"+set);previousSet=set;}sequence.push(c.code);}
  const pageCount=Math.max(1,Math.ceil(sequence.length/18));
  if(!f.layouts||typeof f.layouts!=="object")f.layouts={};
- f.layouts[binderSet]=Array.from({length:pageCount},(_,i)=>{
+ f.layouts[binderLayoutKey()]=Array.from({length:pageCount},(_,i)=>{
   const part=sequence.slice(i*18,i*18+18);
   return {front:part.slice(0,9).concat(Array(9).fill(null)).slice(0,9),back:part.slice(9,18).concat(Array(9).fill(null)).slice(0,9)};
  });
@@ -1107,6 +1115,7 @@ $("binderOpenButton").addEventListener("click",()=>{$("binderScreen").classList.
 $("binderCloseButton").addEventListener("click",()=>{$("binderScreen").classList.remove("open");$("binderPicker").classList.remove("open");document.body.style.overflow="";});
 $("binderFileSelect").addEventListener("change",()=>{binderPageIndex=0;binderSelectedSlot=null;binderRender();});
 $("binderSetSelect").addEventListener("change",()=>{binderSet=$("binderSetSelect").value;binderPageIndex=0;binderSelectedSlot=null;binderRender();});
+$("binderModeSelect").addEventListener("change",()=>{binderMode=$("binderModeSelect").value;binderPageIndex=0;binderSelectedSlot=null;binderRender();});
 $("binderAutoButton").addEventListener("click",binderAutoPlace);
 $("binderRenameButton").addEventListener("click",()=>{const f=binderFile(),name=prompt("ファイル名を入力してください",f.name);if(name&&name.trim()){f.name=name.trim();binderSave();binderRenderFiles();binderRender();}});
 $("binderAddFileButton").addEventListener("click",()=>{const id=String(Date.now());binderState.files.push({id,name:"ファイル"+(binderState.files.length+1),layouts:{all:[{front:Array(9).fill(null),back:Array(9).fill(null)}]}});binderSave();binderRenderFiles();$("binderFileSelect").value=id;binderPageIndex=0;binderRender();});
