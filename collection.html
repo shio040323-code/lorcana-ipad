@@ -123,6 +123,16 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
 .binder-slot.selected{outline:3px solid #69baff;outline-offset:-3px}
 .binder-slot .slot-index{position:absolute;top:3px;left:4px;font-size:10px;color:#aab4ca}
 .binder-slot .slot-code{font-size:clamp(10px,2.5vw,15px);font-weight:900;overflow-wrap:anywhere;color:#fff}
+.binder-slot .slot-card-image{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
+.binder-slot .slot-card-overlay{position:absolute;left:0;right:0;bottom:0;padding:16px 3px 4px;background:linear-gradient(transparent,#000d);z-index:1}
+.binder-slot .slot-card-overlay .slot-code{font-size:clamp(9px,2.1vw,13px);text-shadow:0 1px 3px #000}
+.binder-slot .slot-card-overlay .slot-name{font-size:clamp(7px,1.6vw,10px);color:#fff;text-shadow:0 1px 3px #000;margin-top:2px}
+.binder-result .binder-result-image{width:100%;height:120px;object-fit:contain;background:#fff;border-radius:4px;margin-bottom:5px}
+.binder-slot .slot-card-image{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
+.binder-slot .slot-card-overlay{position:absolute;left:0;right:0;bottom:0;padding:16px 3px 4px;background:linear-gradient(transparent,#000d);z-index:1}
+.binder-slot .slot-card-overlay .slot-code{font-size:clamp(9px,2.1vw,13px);text-shadow:0 1px 3px #000}
+.binder-slot .slot-card-overlay .slot-name{font-size:clamp(7px,1.6vw,10px);color:#fff;text-shadow:0 1px 3px #000;margin-top:2px}
+.binder-result .binder-result-image{width:100%;height:120px;object-fit:contain;background:#fff;border-radius:4px;margin-bottom:5px}
 .binder-slot .slot-name{font-size:clamp(8px,1.8vw,11px);line-height:1.25;color:#dce4f5;margin-top:4px;max-height:4.8em;overflow:hidden}
 .binder-slot .slot-remove{position:absolute;right:2px;top:1px;border:0;background:#7f1d1d;color:#fff;padding:1px 5px;font-size:12px;min-height:22px}
 .binder-slot .slot-add{font-size:24px;color:#8994ac}
@@ -378,7 +388,7 @@ async function loadCards() {
    name: String(c.name || ""),
    version: String(c.version || ""),
    rarity: String(c.rarity || ""),
-    colors: c.colors, color: c.color, color1: c.color1, color2: c.color2, ink: c.ink, ink1: c.ink1, ink2: c.ink2
+    image: String(c.image || c.card_file || "").trim(), colors: c.colors, color: c.color, color1: c.color1, color2: c.color2, ink: c.ink, ink1: c.ink1, ink2: c.ink2
  }));
  cards.sort((a,b)=>String(a.code).localeCompare(String(b.code), "ja", {numeric:true}));
  const sets=[...new Set(cards.map(c=>ja(c.code)).filter(Boolean))].sort((a,b)=>Number(a.slice(2))-Number(b.slice(2)));
@@ -997,9 +1007,20 @@ function binderRender(){
   if(code){
    const c=binderCard(code);
    const content=document.createElement("span");
-   const cd=document.createElement("div");cd.className="slot-code";cd.textContent=code;content.appendChild(cd);
-   const nm=document.createElement("div");nm.className="slot-name";nm.textContent=c?(c.name+(c.version?" / "+c.version:"")):"カード情報なし";content.appendChild(nm);
-   cell.appendChild(content);
+   const imageName=String(c?.image||"").trim();
+   if(imageName){
+    const img=document.createElement("img");
+    img.className="slot-card-image";
+    img.loading="lazy";
+    img.alt=(c?.name||code);
+    img.src="https://www.takaratomy.co.jp/products/disneylorcana/cardlist/img/card/"+encodeURIComponent(imageName)+".png";
+    img.onerror=()=>{img.remove();};
+    cell.appendChild(img);
+   }
+   const overlay=document.createElement("span");overlay.className="slot-card-overlay";
+   const cd=document.createElement("div");cd.className="slot-code";cd.textContent=code;overlay.appendChild(cd);
+   const nm=document.createElement("div");nm.className="slot-name";nm.textContent=c?(c.name+(c.version?" / "+c.version:"")):"カード情報なし";overlay.appendChild(nm);
+   cell.appendChild(overlay);
    const rm=document.createElement("span");rm.className="slot-remove";rm.textContent="×";rm.title="このカードを外す";rm.addEventListener("click",ev=>{ev.stopPropagation();slots[i]=null;binderSelectedSlot=null;binderSave();binderRender();});cell.appendChild(rm);
   }else{const plus=document.createElement("span");plus.className="slot-add";plus.textContent="＋";cell.appendChild(plus);}
   cell.addEventListener("click",()=>binderTapSlot(i));
@@ -1038,6 +1059,11 @@ function binderRenderPicker(){
  const list=cards.filter(c=>(binderSet==="all"||binderSetFromCode(c.code)===binderSet)&&(!q||norm(c.code+" "+c.name+" "+c.version).includes(q))).slice(0,250);
  list.forEach(c=>{
   const b=document.createElement("button");b.type="button";b.className="binder-result";
+  if(c.image){
+   const img=document.createElement("img");img.className="binder-result-image";img.loading="lazy";img.alt=c.name||c.code;
+   img.src="https://www.takaratomy.co.jp/products/disneylorcana/cardlist/img/card/"+encodeURIComponent(c.image)+".png";
+   img.onerror=()=>{img.remove();};b.appendChild(img);
+  }
   const strong=document.createElement("strong");strong.textContent=c.code;b.appendChild(strong);
   const small=document.createElement("small");small.textContent=c.name+(c.version?" / "+c.version:"");b.appendChild(small);
   b.addEventListener("click",()=>{
@@ -1060,13 +1086,19 @@ function binderAutoPlace(){
   const v=counts.get(norm(c.code))||{n:0,f:0};
   return (Number(v.n||0)+Number(v.f||0))>0;
  }).sort((a,b)=>{
-  const aa=String(a.code).toLowerCase().match(/^ja(\d+)[-_](\d+)/),bb=String(b.code).toLowerCase().match(/^ja(\d+)[-_](\d+)/);
+  const aa=String(a.code).toLowerCase().match(/^ja(\\d+)[-_](\\d+)/),bb=String(b.code).toLowerCase().match(/^ja(\\d+)[-_](\\d+)/);
   if(aa&&bb)return Number(aa[1])-Number(bb[1])||Number(aa[2])-Number(bb[2]);
   return String(a.code).localeCompare(String(b.code),"ja",{numeric:true});
- }).map(c=>c.code);
- const pageCount=Math.max(1,Math.ceil(owned.length/18));
+ });
+ // 各弾の先頭にタイトルカード用の空きポケットを1つ確保
+ const sequence=[];let previousSet=null;
+ for(const c of owned){const set=binderSetFromCode(c.code);if(set!==previousSet){sequence.push(null);previousSet=set;}sequence.push(c.code);}
+ const pageCount=Math.max(1,Math.ceil(sequence.length/18));
  if(!f.layouts||typeof f.layouts!=="object")f.layouts={};
- f.layouts[binderSet]=Array.from({length:pageCount},(_,i)=>({front:owned.slice(i*18,i*18+9).concat(Array(9).fill(null)).slice(0,9),back:owned.slice(i*18+9,i*18+18).concat(Array(9).fill(null)).slice(0,9)}));
+ f.layouts[binderSet]=Array.from({length:pageCount},(_,i)=>{
+  const part=sequence.slice(i*18,i*18+18);
+  return {front:part.slice(0,9).concat(Array(9).fill(null)).slice(0,9),back:part.slice(9,18).concat(Array(9).fill(null)).slice(0,9)};
+ });
  binderPageIndex=0;binderFace="front";binderSelectedSlot=null;binderSave();binderRender();
 }
 $("binderOpenButton").addEventListener("click",()=>{$("binderScreen").classList.add("open");document.body.style.overflow="hidden";binderLoad();binderRenderSets();binderRenderFiles();binderRender();});
