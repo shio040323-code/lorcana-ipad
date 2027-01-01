@@ -1073,6 +1073,7 @@ $("binderOpenButton").addEventListener("click",()=>{$("binderScreen").classList.
 $("binderCloseButton").addEventListener("click",()=>{$("binderScreen").classList.remove("open");$("binderPicker").classList.remove("open");document.body.style.overflow="";});
 $("binderFileSelect").addEventListener("change",()=>{binderPageIndex=0;binderSelectedSlot=null;binderRender();});
 $("binderSetSelect").addEventListener("change",()=>{binderSet=$("binderSetSelect").value;binderPageIndex=0;binderSelectedSlot=null;binderRender();});
+$("binderAutoButton").addEventListener("click",binderAutoPlace);
 $("binderRenameButton").addEventListener("click",()=>{const f=binderFile(),name=prompt("ファイル名を入力してください",f.name);if(name&&name.trim()){f.name=name.trim();binderSave();binderRenderFiles();binderRender();}});
 $("binderAddFileButton").addEventListener("click",()=>{const id=String(Date.now());binderState.files.push({id,name:"ファイル"+(binderState.files.length+1),layouts:{all:[{front:Array(9).fill(null),back:Array(9).fill(null)}]}});binderSave();binderRenderFiles();$("binderFileSelect").value=id;binderPageIndex=0;binderRender();});
 $("binderAddPageButton").addEventListener("click",()=>{const pages=binderPages();pages.push({front:Array(9).fill(null),back:Array(9).fill(null)});binderPageIndex=pages.length-1;binderSave();binderRender();});
