@@ -115,7 +115,12 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
 .binder-controls{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .binder-controls button,.binder-controls select,.binder-controls input{font-size:14px;padding:8px;min-height:38px}
 .binder-summary{font-size:12px;color:#c4cce0;margin-top:7px}
-.binder-page-wrap{max-width:720px;margin:12px auto 20px}
+.binder-page-wrap{max-width:1200px;margin:12px auto 20px}
+.binder-spread{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.binder-side{min-width:0}
+.binder-side-label{text-align:center;font-size:13px;color:#c8d2e9;margin:8px 0}
+.binder-page{width:100%}
+@media(max-width:620px){.binder-spread{grid-template-columns:repeat(2,minmax(290px,1fr));overflow-x:auto;padding-bottom:8px}.binder-page{gap:4px;padding:6px}.binder-slot{border-radius:3px}}
 .binder-page-label{text-align:center;font-size:13px;color:#c8d2e9;margin:8px 0}
 .binder-page{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;background:#05070d;border:2px solid #424b63;border-radius:12px;padding:10px;box-shadow:0 10px 30px #0008}
 .binder-slot{position:relative;aspect-ratio:67/94;min-width:0;border:1px solid #69738b;border-radius:5px;background:linear-gradient(145deg,#171b25,#080a10);overflow:hidden;display:flex;align-items:center;justify-content:center;padding:4px;text-align:center;touch-action:pan-y}
@@ -217,10 +222,13 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
   <div class="binder-summary" id="binderSummary">表面・裏面は別々に保存されます。</div>
  </div>
  <div class="binder-page-wrap">
-  <div class="binder-page-label" id="binderPageLabel">ファイル1 / リフィル1 / 表面</div>
-  <div class="binder-page" id="binderPage"></div>
+  <div class="binder-page-label" id="binderPageLabel">ファイル1 / リフィル1</div>
+  <div class="binder-spread">
+   <div class="binder-side"><div class="binder-side-label">表面</div><div class="binder-page" id="binderPageFront"></div></div>
+   <div class="binder-side"><div class="binder-side-label">裏面</div><div class="binder-page" id="binderPageBack"></div></div>
+  </div>
   <div class="binder-page-nav"><button id="binderPrevBottom">← 前ページ</button><span id="binderPageBottom"></span><button id="binderNextBottom">次ページ →</button></div>
-  <div class="binder-help">空きポケットをタップしてカードを選択します。カードが入ったポケットをタップすると入れ替え先を選べます。長押し・ドラッグにも対応しています。収納内容はこの端末に自動保存されます。</div>
+  <div class="binder-help">表面・裏面を左右に並べて表示します。上の「表面」「裏面」ボタンで編集対象を選び、空きポケットをタップしてカードを選択します。カードが入ったポケットはタップで選択し、別のポケットと入れ替えできます。ドラッグにも対応しています。</div>
  </div>
 </div>
 <div class="binder-picker" id="binderPicker">
@@ -999,59 +1007,39 @@ function binderRenderFiles(){
  binderPageIndex=Math.min(binderPageIndex,binderPages().length-1);
 }
 function binderRender(){
- const f=binderFile(),pages=binderPages(),slots=binderSlots(),host=$("binderPage");
- host.innerHTML="";
- slots.forEach((code,i)=>{
-  const cell=document.createElement("button");cell.type="button";cell.className="binder-slot"+(code?"":" empty")+(binderSelectedSlot===i?" selected":"");
-  cell.dataset.slot=String(i);
-  const idx=document.createElement("span");idx.className="slot-index";idx.textContent=String(i+1);cell.appendChild(idx);
-  if(code){
-   const isCover=String(code).startsWith("__COVER__");
-   if(isCover){
-    const setCode=String(code).slice("__COVER__".length);
-    const img=document.createElement("img");
-    img.className="slot-card-image slot-cover-image";
-    img.loading="lazy";
-    img.alt=setCode.toUpperCase()+" 表紙";
-    img.src="./covers/"+setCode.toUpperCase()+".webp";
-    img.onerror=()=>{img.remove();const fallback=document.createElement("span");fallback.className="slot-code";fallback.textContent=setCode.toUpperCase()+" 表紙画像なし";cell.appendChild(fallback);};
-    cell.appendChild(img);
-   }else{
-   const c=binderCard(code);
-   const imageName=String(c?.image||"").trim();
-   if(imageName){
-    const img=document.createElement("img");
-    img.className="slot-card-image";
-    img.loading="lazy";
-    img.alt=(c?.name||code);
-    img.src="https://www.takaratomy.co.jp/products/disneylorcana/cardlist/img/card/"+encodeURIComponent(imageName)+".png";
-    img.onerror=()=>{img.remove();};
-    cell.appendChild(img);
-   }
-   const overlay=document.createElement("span");overlay.className="slot-card-overlay";
-   const cd=document.createElement("div");cd.className="slot-code";cd.textContent=code;overlay.appendChild(cd);
-   const nm=document.createElement("div");nm.className="slot-name";nm.textContent=c?(c.name+(c.version?" / "+c.version:"")):"カード情報なし";overlay.appendChild(nm);
-   cell.appendChild(overlay);
-   const rm=document.createElement("span");rm.className="slot-remove";rm.textContent="×";rm.title=isCover?"表紙画像を外す":"このカードを外す";rm.addEventListener("click",ev=>{ev.stopPropagation();slots[i]=null;binderSelectedSlot=null;binderSave();binderRender();});cell.appendChild(rm);
-   }
-  }else{const plus=document.createElement("span");plus.className="slot-add";plus.textContent="＋";cell.appendChild(plus);}
-  cell.addEventListener("click",()=>binderTapSlot(i));
-  cell.draggable=!!code;
-  cell.addEventListener("dragstart",()=>{binderDragFrom=i;});
-  cell.addEventListener("dragover",ev=>ev.preventDefault());
-  cell.addEventListener("drop",ev=>{ev.preventDefault();if(binderDragFrom===null||binderDragFrom===i)return;const a=slots[binderDragFrom];slots[binderDragFrom]=slots[i];slots[i]=a;binderDragFrom=null;binderSelectedSlot=null;binderSave();binderRender();});
-  host.appendChild(cell);
- });
- const faceName=binderFace==="front"?"表面":"裏面";
- $("binderPageLabel").textContent=`${f.name} / ${binderSetLabel(binderSet)} / リフィル${binderPageIndex+1} / ${faceName}`;
+ const f=binderFile(),pages=binderPages(),page=pages[binderPageIndex];
+ function renderFace(face,host){
+  const slots=page[face];host.innerHTML="";
+  slots.forEach((code,i)=>{
+   const cell=document.createElement("button");cell.type="button";cell.className="binder-slot"+(code?"":" empty")+(binderFace===face&&binderSelectedSlot===i?" selected":"");
+   cell.dataset.slot=String(i);cell.dataset.face=face;
+   const idx=document.createElement("span");idx.className="slot-index";idx.textContent=String(i+1);cell.appendChild(idx);
+   if(code){
+    const isCover=String(code).startsWith("__COVER__");
+    if(isCover){
+     const setCode=String(code).slice("__COVER__".length),img=document.createElement("img");img.className="slot-card-image slot-cover-image";img.loading="lazy";img.alt=setCode.toUpperCase()+" 表紙";img.src="./covers/"+setCode.toUpperCase()+".webp";
+     img.onerror=()=>{img.remove();const fallback=document.createElement("span");fallback.className="slot-code";fallback.textContent=setCode.toUpperCase()+" 表紙画像なし";cell.appendChild(fallback);};cell.appendChild(img);
+    }else{
+     const c=binderCard(code),imageName=String(c?.image||"").trim();
+     if(imageName){const img=document.createElement("img");img.className="slot-card-image";img.loading="lazy";img.alt=(c?.name||code);img.src="https://www.takaratomy.co.jp/products/disneylorcana/cardlist/img/card/"+encodeURIComponent(imageName)+".png";img.onerror=()=>img.remove();cell.appendChild(img);}
+     const overlay=document.createElement("span");overlay.className="slot-card-overlay";const cd=document.createElement("div");cd.className="slot-code";cd.textContent=code;overlay.appendChild(cd);const nm=document.createElement("div");nm.className="slot-name";nm.textContent=c?(c.name+(c.version?" / "+c.version:"")):"カード情報なし";overlay.appendChild(nm);cell.appendChild(overlay);
+    }
+    const rm=document.createElement("span");rm.className="slot-remove";rm.textContent="×";rm.title=isCover?"表紙画像を外す":"このカードを外す";rm.addEventListener("click",ev=>{ev.stopPropagation();slots[i]=null;binderSelectedSlot=null;binderSave();binderRender();});cell.appendChild(rm);
+   }else{const plus=document.createElement("span");plus.className="slot-add";plus.textContent="＋";cell.appendChild(plus);}
+   cell.addEventListener("click",()=>{binderFace=face;binderTapSlot(i);});cell.draggable=!!code;
+   cell.addEventListener("dragstart",()=>{binderFace=face;binderDragFrom=i;});cell.addEventListener("dragover",ev=>ev.preventDefault());
+   cell.addEventListener("drop",ev=>{ev.preventDefault();if(binderDragFrom===null||binderDragFrom===i)return;const a=slots[binderDragFrom];slots[binderDragFrom]=slots[i];slots[i]=a;binderDragFrom=null;binderSelectedSlot=null;binderSave();binderRender();});
+   host.appendChild(cell);
+  });
+ }
+ renderFace("front",$("binderPageFront"));renderFace("back",$("binderPageBack"));
+ $("binderPageLabel").textContent=`${f.name} / ${binderSetLabel(binderSet)} / リフィル${binderPageIndex+1}`;
  $("binderPageInfo").textContent=`${binderPageIndex+1} / ${pages.length}枚`;
  $("binderPageBottom").textContent=`${binderPageIndex+1} / ${pages.length}`;
- $("binderFrontButton").classList.toggle("primary",binderFace==="front");
- $("binderBackButton").classList.toggle("primary",binderFace==="back");
- const total= pages.reduce((n,p)=>n+p.front.filter(x=>x&&!String(x).startsWith("__COVER__")).length+p.back.filter(x=>x&&!String(x).startsWith("__COVER__")).length,0);
+ $("binderFrontButton").classList.toggle("primary",binderFace==="front");$("binderBackButton").classList.toggle("primary",binderFace==="back");
+ const total=pages.reduce((n,p)=>n+p.front.filter(x=>x&&!String(x).startsWith("__COVER__")).length+p.back.filter(x=>x&&!String(x).startsWith("__COVER__")).length,0);
  $("binderSummary").textContent=`収納済み ${total}枚（${binderSetLabel(binderSet)}・表裏合計）／ 1リフィル18ポケット`;
- $("binderPrevButton").disabled=$("binderPrevBottom").disabled=binderPageIndex<=0;
- $("binderNextButton").disabled=$("binderNextBottom").disabled=binderPageIndex>=pages.length-1;
+ $("binderPrevButton").disabled=$("binderPrevBottom").disabled=binderPageIndex<=0;$("binderNextButton").disabled=$("binderNextBottom").disabled=binderPageIndex>=pages.length-1;
 }
 function binderTapSlot(i){
  const slots=binderSlots();
