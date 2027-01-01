@@ -115,12 +115,12 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
 .binder-controls{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .binder-controls button,.binder-controls select,.binder-controls input{font-size:14px;padding:8px;min-height:38px}
 .binder-summary{font-size:12px;color:#c4cce0;margin-top:7px}
-.binder-page-wrap{max-width:1200px;margin:12px auto 20px}
-.binder-spread{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.binder-page-wrap{max-width:760px;margin:12px auto 20px}
+.binder-spread{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
 .binder-side{min-width:0}
 .binder-side-label{text-align:center;font-size:13px;color:#c8d2e9;margin:8px 0}
 .binder-page{width:100%}
-@media(max-width:620px){.binder-spread{grid-template-columns:repeat(2,minmax(290px,1fr));overflow-x:auto;padding-bottom:8px}.binder-page{gap:4px;padding:6px}.binder-slot{border-radius:3px}}
+@media(max-width:620px){.binder-spread{grid-template-columns:minmax(0,1fr);overflow:visible;padding-bottom:8px}.binder-page{gap:4px;padding:6px}.binder-slot{border-radius:3px}}
 .binder-page-label{text-align:center;font-size:13px;color:#c8d2e9;margin:8px 0}
 .binder-page{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;background:#05070d;border:2px solid #424b63;border-radius:12px;padding:10px;box-shadow:0 10px 30px #0008}
 .binder-slot{position:relative;aspect-ratio:67/94;min-width:0;border:1px solid #69738b;border-radius:5px;background:linear-gradient(145deg,#171b25,#080a10);overflow:hidden;display:flex;align-items:center;justify-content:center;padding:4px;text-align:center;touch-action:pan-y}
@@ -154,7 +154,7 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
 .binder-result{display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:65px;background:#202b46;border-color:#536487;overflow:hidden}
 .binder-result strong{font-size:13px}.binder-result small{font-size:11px;color:#c1cce2;margin-top:3px}
 .binder-help{font-size:11px;color:#b8c4dc;line-height:1.5;margin-top:10px}
-@media(min-width:700px){.binder-page{gap:10px;padding:14px}.binder-slot{border-radius:7px}.binder-page-wrap{max-width:560px}}
+@media(min-width:700px){.binder-page{gap:10px;padding:14px}.binder-slot{border-radius:7px}.binder-page-wrap{max-width:760px}}
 
 /* iOSホーム画面アプリ：キーボード表示時の描画・フォーカス対策 */
 @supports (-webkit-touch-callout: none) {
@@ -213,8 +213,6 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
    <button id="binderClearPageButton" type="button">この面をクリア</button>
   </div>
   <div class="binder-controls">
-   <button id="binderFrontButton" type="button" class="primary">表面</button>
-   <button id="binderBackButton" type="button">裏面</button>
    <button id="binderPrevButton" type="button">← 前</button>
    <button id="binderNextButton" type="button">次 →</button>
    <span id="binderPageInfo" style="align-self:center;font-size:13px"></span>
@@ -228,7 +226,7 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
    <div class="binder-side"><div class="binder-side-label">裏面</div><div class="binder-page" id="binderPageBack"></div></div>
   </div>
   <div class="binder-page-nav"><button id="binderPrevBottom">← 前ページ</button><span id="binderPageBottom"></span><button id="binderNextBottom">次ページ →</button></div>
-  <div class="binder-help">表面・裏面を左右に並べて表示します。上の「表面」「裏面」ボタンで編集対象を選び、空きポケットをタップしてカードを選択します。カードが入ったポケットはタップで選択し、別のポケットと入れ替えできます。ドラッグにも対応しています。</div>
+  <div class="binder-help">表面・裏面を上下に並べて表示します。編集したい側の空きポケットを直接タップしてカードを選択します。カードが入ったポケットはタップで選択し、別のポケットと入れ替えできます。ドラッグにも対応しています。</div>
  </div>
 </div>
 <div class="binder-picker" id="binderPicker">
@@ -1017,7 +1015,7 @@ function binderRender(){
    if(code){
     const isCover=String(code).startsWith("__COVER__");
     if(isCover){
-     const setCode=String(code).slice("__COVER__".length),img=document.createElement("img");img.className="slot-card-image slot-cover-image";img.loading="lazy";img.alt=setCode.toUpperCase()+" 表紙";img.src="./covers/"+setCode.toUpperCase()+".webp";
+     const setCode=String(code).slice("__COVER__".length),img=document.createElement("img");img.className="slot-card-image slot-cover-image";img.loading="lazy";img.alt=setCode.toUpperCase()+" 表紙";const coverName="JA"+String(Number(setCode.replace(/^ja/i,""))).padStart(2,"0");img.src=new URL("./covers/"+coverName+".webp",document.baseURI).href;
      img.onerror=()=>{img.remove();const fallback=document.createElement("span");fallback.className="slot-code";fallback.textContent=setCode.toUpperCase()+" 表紙画像なし";cell.appendChild(fallback);};cell.appendChild(img);
     }else{
      const c=binderCard(code),imageName=String(c?.image||"").trim();
@@ -1036,7 +1034,6 @@ function binderRender(){
  $("binderPageLabel").textContent=`${f.name} / ${binderSetLabel(binderSet)} / リフィル${binderPageIndex+1}`;
  $("binderPageInfo").textContent=`${binderPageIndex+1} / ${pages.length}枚`;
  $("binderPageBottom").textContent=`${binderPageIndex+1} / ${pages.length}`;
- $("binderFrontButton").classList.toggle("primary",binderFace==="front");$("binderBackButton").classList.toggle("primary",binderFace==="back");
  const total=pages.reduce((n,p)=>n+p.front.filter(x=>x&&!String(x).startsWith("__COVER__")).length+p.back.filter(x=>x&&!String(x).startsWith("__COVER__")).length,0);
  $("binderSummary").textContent=`収納済み ${total}枚（${binderSetLabel(binderSet)}・表裏合計）／ 1リフィル18ポケット`;
  $("binderPrevButton").disabled=$("binderPrevBottom").disabled=binderPageIndex<=0;$("binderNextButton").disabled=$("binderNextBottom").disabled=binderPageIndex>=pages.length-1;
@@ -1110,8 +1107,6 @@ $("binderRenameButton").addEventListener("click",()=>{const f=binderFile(),name=
 $("binderAddFileButton").addEventListener("click",()=>{const id=String(Date.now());binderState.files.push({id,name:"ファイル"+(binderState.files.length+1),layouts:{all:[{front:Array(9).fill(null),back:Array(9).fill(null)}]}});binderSave();binderRenderFiles();$("binderFileSelect").value=id;binderPageIndex=0;binderRender();});
 $("binderAddPageButton").addEventListener("click",()=>{const pages=binderPages();pages.push({front:Array(9).fill(null),back:Array(9).fill(null)});binderPageIndex=pages.length-1;binderSave();binderRender();});
 $("binderClearPageButton").addEventListener("click",()=>{if(!confirm("現在の面の9ポケットをすべて空にしますか？"))return;binderSlots().fill(null);binderSelectedSlot=null;binderSave();binderRender();});
-$("binderFrontButton").addEventListener("click",()=>{binderFace="front";binderSelectedSlot=null;binderRender();});
-$("binderBackButton").addEventListener("click",()=>{binderFace="back";binderSelectedSlot=null;binderRender();});
 $("binderPrevButton").addEventListener("click",()=>binderChangePage(-1));$("binderNextButton").addEventListener("click",()=>binderChangePage(1));
 $("binderPrevBottom").addEventListener("click",()=>binderChangePage(-1));$("binderNextBottom").addEventListener("click",()=>binderChangePage(1));
 $("binderPickerClose").addEventListener("click",()=>{$("binderPicker").classList.remove("open");binderPickerTarget=null;});
