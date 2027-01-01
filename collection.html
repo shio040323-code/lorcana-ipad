@@ -229,7 +229,7 @@ body.count-print-mode .count-print-section{height:60mm;margin-bottom:1mm;overflo
    <div class="binder-side"><div class="binder-side-label">裏面</div><div class="binder-page" id="binderPageBack"></div></div>
   </div>
   <div class="binder-page-nav"><button id="binderPrevBottom">← 前ページ</button><span id="binderPageBottom"></span><button id="binderNextBottom">次ページ →</button></div>
-  <div class="binder-help">表面・裏面を上下に並べて表示します。編集したい側の空きポケットを直接タップしてカードを選択します。カードが入ったポケットはタップで選択し、別のポケットと入れ替えできます。ドラッグにも対応しています。</div>
+  <div class="binder-help">マウスホイールまたは上下スワイプで前後のリフィルへ移動できます。表面・裏面を上下に並べて表示します。編集したい側の空きポケットを直接タップしてカードを選択します。カードが入ったポケットはタップで選択し、別のポケットと入れ替えできます。ドラッグにも対応しています。</div>
  </div>
 </div>
 <div class="binder-picker" id="binderPicker">
@@ -1103,6 +1103,34 @@ function binderChangePage(delta){
  if(next<0||next>=pages.length)return;
  binderPageIndex=next;binderSelectedSlot=null;binderRender();
 }
+
+// リフィル表示エリアを縦スクロール／スワイプしてページを切り替える。
+(function setupBinderScrollPaging(){
+ const wrap=$("binderScreen");
+ const area=document.querySelector(".binder-page-wrap");
+ if(!wrap||!area)return;
+ let wheelLock=false,touchStartY=null,touchStartX=null;
+ area.addEventListener("wheel",ev=>{
+  if(Math.abs(ev.deltaY)<Math.abs(ev.deltaX))return;
+  ev.preventDefault();
+  if(wheelLock)return;
+  wheelLock=true;
+  binderChangePage(ev.deltaY>0?1:-1);
+  setTimeout(()=>{wheelLock=false;},420);
+ },{passive:false});
+ area.addEventListener("touchstart",ev=>{
+  const t=ev.changedTouches[0];touchStartY=t.clientY;touchStartX=t.clientX;
+ },{passive:true});
+ area.addEventListener("touchend",ev=>{
+  if(touchStartY===null)return;
+  const t=ev.changedTouches[0],dy=t.clientY-touchStartY,dx=t.clientX-touchStartX;
+  touchStartY=null;touchStartX=null;
+  if(Math.abs(dy)>55&&Math.abs(dy)>Math.abs(dx)*1.25){
+   binderChangePage(dy<0?1:-1);
+  }
+ },{passive:true});
+})();
+
 function binderAutoPlace(){
  const f=binderFile();
  if(!confirm(`${binderMode==="high"?"高レア専用":"通常カード"}・${binderSetLabel(binderSet)}の収納内容を、対象カードのカード番号順で作り直します。未所持カードは暗く表示します。この弾の既存配置は置き換わります。よろしいですか？`))return;
