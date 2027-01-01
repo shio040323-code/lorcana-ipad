@@ -1130,7 +1130,32 @@ $("binderCloseButton").addEventListener("click",()=>{$("binderScreen").classList
 $("binderFileSelect").addEventListener("change",()=>{binderPageIndex=0;binderSelectedSlot=null;binderRender();});
 $("binderSetSelect").addEventListener("change",()=>{binderSet=$("binderSetSelect").value;binderPageIndex=0;binderSelectedSlot=null;binderRender();});
 $("binderNormalModeButton").addEventListener("click",()=>{binderMode="normal";binderPageIndex=0;binderSelectedSlot=null;binderRender();});
-$("binderHighModeButton").addEventListener("click",()=>{binderMode="high";binderPageIndex=0;binderSelectedSlot=null;binderRender();});
+$("binderHighModeButton").addEventListener("click",()=>{
+ binderMode="high";binderPageIndex=0;binderSelectedSlot=null;
+ // 高レア専用の配置がまだ一度も作られていない場合は、選択中の弾の高レアを初回自動配置する。
+ const pages=binderPages();
+ const hasAny=pages.some(p=>[...(p.front||[]),...(p.back||[])].some(x=>x));
+ if(!hasAny){
+  const f=binderFile();
+  const list=binderCards.filter(c=>
+   (binderSet==="all"||binderSetFromCode(c.code)===binderSet) && binderIsHigh(c)
+  ).sort((a,b)=>{
+   const aa=String(a.code).toLowerCase().match(/^ja(\\d+)[-_](\\d+)/),bb=String(b.code).toLowerCase().match(/^ja(\\d+)[-_](\\d+)/);
+   if(aa&&bb)return Number(aa[1])-Number(bb[1])||Number(aa[2])-Number(bb[2]);
+   return String(a.code).localeCompare(String(b.code),"ja",{numeric:true});
+  });
+  const sequence=[];let previousSet=null;
+  for(const c of list){const set=binderSetFromCode(c.code);if(set!==previousSet){sequence.push("__COVER__"+set);previousSet=set;}sequence.push(c.code);}
+  const count=Math.max(1,Math.ceil(sequence.length/18));
+  if(!f.layouts||typeof f.layouts!=="object")f.layouts={};
+  f.layouts[binderLayoutKey()]=Array.from({length:count},(_,i)=>{
+   const part=sequence.slice(i*18,i*18+18);
+   return {front:part.slice(0,9).concat(Array(9).fill(null)).slice(0,9),back:part.slice(9,18).concat(Array(9).fill(null)).slice(0,9)};
+  });
+  binderSave();
+ }
+ binderRender();
+});
 $("binderAutoButton").addEventListener("click",binderAutoPlace);
 $("binderRenameButton").addEventListener("click",()=>{const f=binderFile(),name=prompt("ファイル名を入力してください",f.name);if(name&&name.trim()){f.name=name.trim();binderSave();binderRenderFiles();binderRender();}});
 $("binderAddFileButton").addEventListener("click",()=>{const id=String(Date.now());binderState.files.push({id,name:"ファイル"+(binderState.files.length+1),layouts:{all:[{front:Array(9).fill(null),back:Array(9).fill(null)}]}});binderSave();binderRenderFiles();$("binderFileSelect").value=id;binderPageIndex=0;binderRender();});
